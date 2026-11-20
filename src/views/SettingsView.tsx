@@ -1,9 +1,23 @@
+
 /**
- * Settings view — storage info, data management, and project info.
+ * Settings view — storage info, data management,
+ * AI diagnostics, and project info.
  */
-import { Trash2, Download, Info, Shield, Database } from 'lucide-react';
+import {
+  Trash2,
+  Download,
+  Info,
+  Shield,
+  Database,
+  Cpu,
+  RefreshCw,
+} from 'lucide-react';
 import { useState } from 'react';
 import type { Note, Subject } from '../types';
+import {
+  useAIDiagnostics,
+  type DiagnosticStatus,
+} from '../hooks/useAIDiagnostics';
 
 type SettingsViewProps = {
   notes: Note[];
@@ -11,13 +25,29 @@ type SettingsViewProps = {
   onClearAll: () => void;
 };
 
-function storageEstimate(notes: Note[], subjects: Subject[]): string {
+const STATUS_LABELS = {
+  idle: 'Not checked yet',
+  checking: 'Checking...',
+  'api-not-supported': 'API not supported',
+  available: 'On-device AI ready',
+  downloadable: 'Model available for download',
+  downloading: 'Model download in progress',
+  unavailable: 'On-device AI unavailable',
+  error: 'Diagnostic error',
+} satisfies Record<DiagnosticStatus, string>;
+
+function storageEstimate(
+  notes: Note[],
+  subjects: Subject[]
+): string {
   try {
     const bytes =
       new Blob([JSON.stringify(notes)]).size +
       new Blob([JSON.stringify(subjects)]).size;
+
     if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    if (bytes < 1024 * 1024)
+      return `${(bytes / 1024).toFixed(1)} KB`;
     return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
   } catch {
     return 'Unknown';
@@ -25,7 +55,10 @@ function storageEstimate(notes: Note[], subjects: Subject[]): string {
 }
 
 function downloadJson(data: unknown, filename: string) {
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const blob = new Blob(
+    [JSON.stringify(data, null, 2)],
+    { type: 'application/json' }
+  );
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -34,15 +67,23 @@ function downloadJson(data: unknown, filename: string) {
   URL.revokeObjectURL(url);
 }
 
-export function SettingsView({ notes, subjects, onClearAll }: SettingsViewProps) {
+export function SettingsView({
+  notes,
+  subjects,
+  onClearAll,
+}: SettingsViewProps) {
   const [confirmClear, setConfirmClear] = useState(false);
-
   const size = storageEstimate(notes, subjects);
+  const { result, check } = useAIDiagnostics();
+
+  const isChecking = result.status === 'checking';
 
   return (
     <div className="flex-1 overflow-y-auto">
       <div className="sticky top-0 z-10 bg-gray-50 dark:bg-gray-950 border-b border-gray-200 dark:border-gray-800 px-6 py-4">
-        <h1 className="text-lg font-semibold text-gray-900 dark:text-white">Settings</h1>
+        <h1 className="text-lg font-semibold text-gray-900 dark:text-white">
+          Settings
+        </h1>
       </div>
 
       <div className="p-6 max-w-2xl space-y-6">
@@ -50,24 +91,39 @@ export function SettingsView({ notes, subjects, onClearAll }: SettingsViewProps)
         <section className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5">
           <div className="flex items-center gap-3 mb-4">
             <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/40 flex items-center justify-center">
-              <Database size={16} className="text-blue-600 dark:text-blue-400" />
+              <Database
+                size={16}
+                className="text-blue-600 dark:text-blue-400"
+              />
             </div>
-            <h2 className="font-semibold text-gray-900 dark:text-white text-sm">Local Storage</h2>
+            <h2 className="font-semibold text-gray-900 dark:text-white text-sm">
+              Local Storage
+            </h2>
           </div>
+
           <dl className="grid grid-cols-3 gap-4 text-center">
             {[
               { label: 'Notes', value: notes.length },
               { label: 'Subjects', value: subjects.length },
               { label: 'Size', value: size },
             ].map((item) => (
-              <div key={item.label} className="p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
-                <dt className="text-xs text-gray-500 dark:text-gray-400">{item.label}</dt>
-                <dd className="font-semibold text-gray-900 dark:text-white mt-1">{item.value}</dd>
+              <div
+                key={item.label}
+                className="p-3 rounded-lg bg-gray-50 dark:bg-gray-800"
+              >
+                <dt className="text-xs text-gray-500 dark:text-gray-400">
+                  {item.label}
+                </dt>
+                <dd className="font-semibold text-gray-900 dark:text-white mt-1">
+                  {item.value}
+                </dd>
               </div>
             ))}
           </dl>
+
           <p className="text-xs text-gray-400 dark:text-gray-600 mt-3">
-            All data is stored locally in your browser. No account required.
+            All data is stored locally in your browser.
+            No account required.
           </p>
         </section>
 
@@ -75,24 +131,37 @@ export function SettingsView({ notes, subjects, onClearAll }: SettingsViewProps)
         <section className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5">
           <div className="flex items-center gap-3 mb-4">
             <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 flex items-center justify-center">
-              <Download size={16} className="text-emerald-600 dark:text-emerald-400" />
+              <Download
+                size={16}
+                className="text-emerald-600 dark:text-emerald-400"
+              />
             </div>
-            <h2 className="font-semibold text-gray-900 dark:text-white text-sm">Export Data</h2>
+            <h2 className="font-semibold text-gray-900 dark:text-white text-sm">
+              Export Data
+            </h2>
           </div>
+
           <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
-            Download your notes and subjects as JSON files for backup or transfer.
+            Download your notes and subjects as JSON files
+            for backup or transfer.
           </p>
+
           <div className="flex flex-wrap gap-2">
             <button
-              onClick={() => downloadJson(notes, 'pocketbridge-notes.json')}
+              onClick={() =>
+                downloadJson(notes, 'pocketbridge-notes.json')
+              }
               disabled={notes.length === 0}
               className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white transition-colors"
             >
               <Download size={14} />
               Export Notes
             </button>
+
             <button
-              onClick={() => downloadJson(subjects, 'pocketbridge-subjects.json')}
+              onClick={() =>
+                downloadJson(subjects, 'pocketbridge-subjects.json')
+              }
               disabled={subjects.length === 0}
               className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
@@ -102,18 +171,117 @@ export function SettingsView({ notes, subjects, onClearAll }: SettingsViewProps)
           </div>
         </section>
 
+        {/* AI Diagnostics */}
+        <section className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5">
+          <div className="flex items-center gap-3 mb-3">
+            <div className="w-8 h-8 rounded-lg bg-violet-50 dark:bg-violet-950/40 flex items-center justify-center">
+              <Cpu
+                size={16}
+                className="text-violet-600 dark:text-violet-400"
+              />
+            </div>
+            <h2 className="font-semibold text-gray-900 dark:text-white text-sm">
+              AI Diagnostics
+            </h2>
+          </div>
+
+          <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
+            Check whether Chrome supports on-device AI
+            on this device. This check does not download
+            a model or send your notes to a server.
+          </p>
+
+          <button
+            type="button"
+            onClick={() => void check()}
+            disabled={isChecking}
+            className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium bg-violet-600 hover:bg-violet-700 disabled:opacity-50 disabled:cursor-not-allowed text-white transition-colors"
+          >
+            <RefreshCw
+              size={14}
+              className={isChecking ? 'animate-spin' : ''}
+            />
+            {isChecking
+              ? 'Checking...'
+              : 'Check AI Availability'}
+          </button>
+
+          <div
+            role="status"
+            aria-live="polite"
+            className="mt-4 rounded-lg bg-gray-50 dark:bg-gray-800 p-4 space-y-3"
+          >
+            <div>
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                Status
+              </p>
+              <p className="text-sm font-semibold text-gray-900 dark:text-white mt-1">
+                {STATUS_LABELS[result.status]}
+              </p>
+            </div>
+
+            {result.rawValue !== null && (
+              <div>
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  Raw API response
+                </p>
+                <code className="text-sm text-gray-800 dark:text-gray-200 break-all">
+                  {result.rawValue}
+                </code>
+              </div>
+            )}
+
+            {result.checkedAt !== null && (
+              <div>
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  Last checked
+                </p>
+                <p className="text-sm text-gray-800 dark:text-gray-200">
+                  {result.checkedAt}
+                </p>
+              </div>
+            )}
+
+            {result.errorMessage !== null && (
+              <div>
+                <p className="text-xs text-red-600 dark:text-red-400">
+                  Error
+                </p>
+                <p className="text-sm text-red-700 dark:text-red-300 break-words">
+                  {result.errorMessage}
+                </p>
+              </div>
+            )}
+          </div>
+
+          <p className="text-xs text-gray-500 dark:text-gray-400 mt-3">
+            A successful availability check does not
+            automatically enable PocketBridge AI features.
+          </p>
+        </section>
+
         {/* Privacy */}
         <section className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5">
           <div className="flex items-center gap-3 mb-3">
             <div className="w-8 h-8 rounded-lg bg-violet-50 dark:bg-violet-950/40 flex items-center justify-center">
-              <Shield size={16} className="text-violet-600 dark:text-violet-400" />
+              <Shield
+                size={16}
+                className="text-violet-600 dark:text-violet-400"
+              />
             </div>
-            <h2 className="font-semibold text-gray-900 dark:text-white text-sm">Privacy</h2>
+            <h2 className="font-semibold text-gray-900 dark:text-white text-sm">
+              Privacy
+            </h2>
           </div>
+
           <p className="text-sm text-gray-500 dark:text-gray-400">
-            PocketBridge AI stores all your notes locally in your browser using{' '}
-            <code className="text-xs bg-gray-100 dark:bg-gray-800 px-1.5 py-0.5 rounded">localStorage</code>.
-            No data is sent to any server unless you opt in to AI cloud features (coming soon).
+            PocketBridge AI stores all your notes locally
+            in your browser using{' '}
+            <code className="text-xs bg-gray-100 dark:bg-gray-800 px-1.5 py-0.5 rounded">
+              localStorage
+            </code>.
+            No data is sent to any server unless you opt in
+            to AI cloud features (coming soon).
           </p>
         </section>
 
@@ -121,20 +289,36 @@ export function SettingsView({ notes, subjects, onClearAll }: SettingsViewProps)
         <section className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5">
           <div className="flex items-center gap-3 mb-3">
             <div className="w-8 h-8 rounded-lg bg-gray-100 dark:bg-gray-800 flex items-center justify-center">
-              <Info size={16} className="text-gray-600 dark:text-gray-400" />
+              <Info
+                size={16}
+                className="text-gray-600 dark:text-gray-400"
+              />
             </div>
-            <h2 className="font-semibold text-gray-900 dark:text-white text-sm">About</h2>
+            <h2 className="font-semibold text-gray-900 dark:text-white text-sm">
+              About
+            </h2>
           </div>
+
           <dl className="space-y-2 text-sm">
             {[
               { label: 'Project', value: 'PocketBridge AI' },
               { label: 'Hackathon', value: 'Google #BuildHybridAI' },
-              { label: 'Stack', value: 'React 19 + TypeScript + Vite + Firebase' },
-              { label: 'Version', value: '0.1.0 (foundation)' },
+              {
+                label: 'Stack',
+                value: 'React 19 + TypeScript + Vite + Firebase',
+              },
+              {
+                label: 'Version',
+                value: '0.1.0 (foundation)',
+              },
             ].map(({ label, value }) => (
               <div key={label} className="flex gap-2">
-                <dt className="text-gray-400 dark:text-gray-500 w-24 shrink-0">{label}</dt>
-                <dd className="text-gray-700 dark:text-gray-300 font-medium">{value}</dd>
+                <dt className="text-gray-400 dark:text-gray-500 w-24 shrink-0">
+                  {label}
+                </dt>
+                <dd className="text-gray-700 dark:text-gray-300 font-medium">
+                  {value}
+                </dd>
               </div>
             ))}
           </dl>
@@ -142,11 +326,15 @@ export function SettingsView({ notes, subjects, onClearAll }: SettingsViewProps)
 
         {/* Danger zone */}
         <section className="bg-white dark:bg-gray-900 rounded-xl border border-red-200 dark:border-red-900/50 p-5">
-          <h2 className="font-semibold text-red-700 dark:text-red-400 text-sm mb-3">Danger Zone</h2>
+          <h2 className="font-semibold text-red-700 dark:text-red-400 text-sm mb-3">
+            Danger Zone
+          </h2>
+
           {!confirmClear ? (
             <div className="flex items-start gap-4">
               <p className="text-sm text-gray-500 dark:text-gray-400 flex-1">
-                Permanently delete all notes and subjects from local storage.
+                Permanently delete all notes and subjects
+                from local storage.
               </p>
               <button
                 onClick={() => setConfirmClear(true)}
@@ -159,8 +347,14 @@ export function SettingsView({ notes, subjects, onClearAll }: SettingsViewProps)
           ) : (
             <div className="space-y-3">
               <p className="text-sm font-medium text-red-700 dark:text-red-400">
-                ⚠️ This will permanently delete {notes.length} note{notes.length !== 1 ? 's' : ''} and {subjects.length} subject{subjects.length !== 1 ? 's' : ''}. Are you sure?
+                ⚠️ This will permanently delete{' '}
+                {notes.length} note
+                {notes.length !== 1 ? 's' : ''} and{' '}
+                {subjects.length} subject
+                {subjects.length !== 1 ? 's' : ''}.
+                Are you sure?
               </p>
+
               <div className="flex gap-2">
                 <button
                   onClick={() => setConfirmClear(false)}
@@ -168,8 +362,12 @@ export function SettingsView({ notes, subjects, onClearAll }: SettingsViewProps)
                 >
                   Cancel
                 </button>
+
                 <button
-                  onClick={() => { onClearAll(); setConfirmClear(false); }}
+                  onClick={() => {
+                    onClearAll();
+                    setConfirmClear(false);
+                  }}
                   className="flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-lg bg-red-600 hover:bg-red-700 text-white transition-colors"
                 >
                   <Trash2 size={14} />
