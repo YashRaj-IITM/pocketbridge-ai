@@ -8,6 +8,7 @@ import { NoteEditor } from '../components/NoteEditor';
 import { ConfirmDelete } from '../components/ConfirmDelete';
 import { AIFeatureCard } from '../components/AIFeatureCard';
 import { ExplainModal } from '../components/ExplainModal';
+import { FlashcardsModal } from '../components/FlashcardsModal';
 import type { Note, Subject } from '../types';
 
 type NotesViewProps = {
@@ -36,6 +37,8 @@ export function NotesView({
   const [deletingNote, setDeletingNote] = useState<Note | null>(null);
   const [explainSelectionId, setExplainSelectionId] = useState<string | null>(null);
   const [explainingNote, setExplainingNote] = useState<Note | null>(null);
+  const [flashcardsSelectionId, setFlashcardsSelectionId] = useState<string | null>(null);
+  const [flashcardsNote, setFlashcardsNote] = useState<Note | null>(null);
 
   const displayNotes = filterSubjectId
     ? notes.filter((n) => n.subjectId === filterSubjectId)
@@ -51,6 +54,11 @@ export function NotesView({
   const explainTarget: Note | undefined =
     explainOptions.find((n) => n.id === explainSelectionId) ?? explainOptions[0];
 
+  // Note picker for Flashcards: same options and fallback rules as Explain,
+  // but with its own selection so the two pickers are independent.
+  const flashcardsTarget: Note | undefined =
+    explainOptions.find((n) => n.id === flashcardsSelectionId) ?? explainOptions[0];
+
   function subjectOf(note: Note) {
     return subjects.find((s) => s.id === note.subjectId);
   }
@@ -59,6 +67,12 @@ export function NotesView({
     // Ignore repeat clicks while an explanation is already open/generating.
     if (!explainTarget || explainingNote) return;
     setExplainingNote(explainTarget);
+  }
+
+  function handleFlashcards() {
+    // Ignore repeat clicks while flashcards are already open/generating.
+    if (!flashcardsTarget || flashcardsNote) return;
+    setFlashcardsNote(flashcardsTarget);
   }
 
   return (
@@ -225,8 +239,41 @@ export function NotesView({
                 icon="flashcards"
                 title="Flashcards"
                 description="Auto-generated review cards"
-                detail="Your notes become smart flashcards using spaced repetition — works offline too."
-              />
+                detail="Pick a note and get five study flashcards generated on your device by Chrome's built-in AI. Nothing is sent to the cloud."
+                action={{
+                  label: 'Create flashcards',
+                  onClick: handleFlashcards,
+                  disabled: !flashcardsTarget || flashcardsNote !== null,
+                  disabledReason: 'Choose a note to turn into flashcards',
+                }}
+              >
+                <div>
+                  <label
+                    htmlFor="flashcards-note-select"
+                    className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1"
+                  >
+                    Note for flashcards
+                  </label>
+                  <select
+                    id="flashcards-note-select"
+                    value={flashcardsTarget?.id ?? ''}
+                    onChange={(e) => setFlashcardsSelectionId(e.target.value || null)}
+                    className="
+                      w-full px-3 py-2 rounded-lg border text-sm
+                      bg-white dark:bg-gray-800
+                      text-gray-900 dark:text-white
+                      border-gray-300 dark:border-gray-700
+                      focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent
+                    "
+                  >
+                    {explainOptions.map((n) => (
+                      <option key={n.id} value={n.id}>
+                        {n.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </AIFeatureCard>
               <AIFeatureCard
                 icon="quiz"
                 title="Quiz Me"
@@ -267,6 +314,13 @@ export function NotesView({
         <ExplainModal
           note={explainingNote}
           onClose={() => setExplainingNote(null)}
+        />
+      )}
+
+      {flashcardsNote && (
+        <FlashcardsModal
+          note={flashcardsNote}
+          onClose={() => setFlashcardsNote(null)}
         />
       )}
     </div>

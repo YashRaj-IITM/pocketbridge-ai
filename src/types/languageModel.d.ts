@@ -50,6 +50,8 @@ export interface LanguageModelCreateOptions extends LanguageModelAvailabilityOpt
 export interface LanguageModelPromptOptions {
   /** Aborting rejects prompt() with an AbortError. */
   signal?: AbortSignal;
+  /** JSON Schema the response must conform to (structured output). */
+  responseConstraint?: Record<string, unknown>;
 }
 
 export interface LanguageModelSession {
