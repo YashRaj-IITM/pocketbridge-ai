@@ -1,0 +1,46 @@
+// Core domain types for PocketBridge AI
+
+export type Subject = {
+  id: string;
+  name: string;
+  color: SubjectColor;
+  icon: string;
+  createdAt: number;
+};
+
+export type SubjectColor =
+  | 'violet'
+  | 'blue'
+  | 'green'
+  | 'amber'
+  | 'rose'
+  | 'cyan'
+  | 'orange'
+  | 'teal';
+
+export type Note = {
+  id: string;
+  title: string;
+  content: string;
+  subjectId: string | null;
+  tags: string[];
+  isPinned: boolean;
+  createdAt: number;
+  updatedAt: number;
+};
+
+export type AIFeatureStatus = 'coming-soon' | 'offline' | 'online';
+
+export type AIFeature = {
+  id: string;
+  label: string;
+  description: string;
+  icon: string;
+  status: AIFeatureStatus;
+};
+
+export type StorageResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; error: string };
+
+export type View = 'notes' | 'subjects' | 'search' | 'settings';

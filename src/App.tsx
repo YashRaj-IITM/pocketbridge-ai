@@ -1,122 +1,196 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+/**
+ * PocketBridge AI — Root Application
+ *
+ * Architecture:
+ *  - All note/subject state lives here (single source of truth)
+ *  - Storage is localStorage; swap in Firebase Firestore or IndexedDB when online sync is ready
+ *  - AI features are intentional placeholders: disabled until Firebase AI Logic integration lands
+ *  - No hardcoded secrets, no network calls in this phase
+ */
+import { useState, useEffect, useMemo } from 'react';
+import { Sidebar } from './components/Sidebar';
+import { MobileNav } from './components/MobileNav';
+import { ErrorBanner } from './components/ErrorBanner';
+import { NotesView } from './views/NotesView';
+import { SubjectsView } from './views/SubjectsView';
+import { SearchView } from './views/SearchView';
+import { SettingsView } from './views/SettingsView';
+import { useNotes } from './hooks/useNotes';
+import { useSubjects } from './hooks/useSubjects';
+import { buildDefaultSubjects, buildWelcomeNote } from './lib/defaultData';
+import { saveNotes, saveSubjects, getNotes, getSubjects } from './lib/storage';
+import type { View } from './types';
 
-function App() {
-  const [count, setCount] = useState(0)
+export default function App() {
+  const {
+    notes,
+    error: noteError,
+    isLoading,
+    clearError: clearNoteError,
+    createNote,
+    updateNote,
+    deleteNote,
+    togglePin,
+    importNotes,
+  } = useNotes();
+
+  const {
+    subjects,
+    error: subjectError,
+    clearError: clearSubjectError,
+    createSubject,
+    updateSubject,
+    deleteSubject,
+    importSubjects,
+  } = useSubjects();
+
+  const [view, setView] = useState<View>('notes');
+  const [filterSubjectId, setFilterSubjectId] = useState<string | null>(null);
+  const [isOnline, setIsOnline] = useState(navigator.onLine);
+
+  // ── Track online status ────────────────────────────────────────────────
+  useEffect(() => {
+    const goOnline = () => setIsOnline(true);
+    const goOffline = () => setIsOnline(false);
+    window.addEventListener('online', goOnline);
+    window.addEventListener('offline', goOffline);
+    return () => {
+      window.removeEventListener('online', goOnline);
+      window.removeEventListener('offline', goOffline);
+    };
+  }, []);
+
+  // ── Seed default data on first launch ─────────────────────────────────
+  // Runs once synchronously after mount; storage is already loaded.
+  useEffect(() => {
+    const storedNotes = getNotes();
+    const storedSubjects = getSubjects();
+    const hasData =
+      (storedNotes.ok && storedNotes.data.length > 0) ||
+      (storedSubjects.ok && storedSubjects.data.length > 0);
+
+    if (!hasData) {
+      const defaultSubjects = buildDefaultSubjects();
+      const welcomeNote = buildWelcomeNote(defaultSubjects[3].id); // Literature
+      importSubjects(defaultSubjects);
+      importNotes([welcomeNote]);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // ── Note counts per subject ────────────────────────────────────────────
+  const noteCounts = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const note of notes) {
+      if (note.subjectId) {
+        map[note.subjectId] = (map[note.subjectId] ?? 0) + 1;
+      }
+    }
+    return map;
+  }, [notes]);
+
+  // ── Clear all data ─────────────────────────────────────────────────────
+  function handleClearAll() {
+    saveNotes([]);
+    saveSubjects([]);
+    window.location.reload();
+  }
+
+  // ── Subject selection → Notes view ─────────────────────────────────────
+  function handleSelectSubject(id: string) {
+    setFilterSubjectId(id);
+    setView('notes');
+  }
+
+  // ── Notes from a deleted subject become unassigned ─────────────────────
+  function handleDeleteSubject(id: string) {
+    deleteSubject(id);
+    // Orphan notes remain; just clear the filter
+    if (filterSubjectId === id) setFilterSubjectId(null);
+  }
+
+  // ── View switching resets subject filter ──────────────────────────────
+  function handleNavigate(v: View) {
+    if (v === 'notes') setFilterSubjectId(null);
+    setView(v);
+  }
+
+  const error = noteError ?? subjectError;
+  const clearError = noteError ? clearNoteError : clearSubjectError;
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex items-center justify-center">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-8 h-8 border-3 border-violet-600 border-t-transparent rounded-full animate-spin" />
+          <p className="text-sm text-gray-500 dark:text-gray-400">Loading your notes…</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex">
+      {/* Desktop sidebar */}
+      <Sidebar
+        view={view}
+        onNavigate={handleNavigate}
+        noteCount={notes.length}
+        isOnline={isOnline}
+      />
 
-      <div className="ticks"></div>
+      {/* Main content */}
+      <main className="flex-1 flex flex-col min-h-screen md:min-h-0 overflow-hidden">
+        {error && <ErrorBanner message={error} onDismiss={clearError} />}
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+        {view === 'notes' && (
+          <NotesView
+            notes={notes}
+            subjects={subjects}
+            filterSubjectId={filterSubjectId}
+            onNavigateSearch={() => setView('search')}
+            onCreateNote={createNote}
+            onUpdateNote={updateNote}
+            onDeleteNote={deleteNote}
+            onTogglePin={togglePin}
+          />
+        )}
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+        {view === 'subjects' && (
+          <SubjectsView
+            subjects={subjects}
+            noteCounts={noteCounts}
+            onCreateSubject={createSubject}
+            onUpdateSubject={updateSubject}
+            onDeleteSubject={handleDeleteSubject}
+            onSelectSubject={handleSelectSubject}
+          />
+        )}
+
+        {view === 'search' && (
+          <SearchView
+            notes={notes}
+            subjects={subjects}
+            onUpdateNote={updateNote}
+            onDeleteNote={deleteNote}
+            onTogglePin={togglePin}
+          />
+        )}
+
+        {view === 'settings' && (
+          <SettingsView
+            notes={notes}
+            subjects={subjects}
+            onClearAll={handleClearAll}
+          />
+        )}
+      </main>
+
+      {/* Mobile bottom nav — adds 64px of padding */}
+      <MobileNav view={view} onNavigate={handleNavigate} />
+
+      {/* Spacer for mobile nav on small screens */}
+      <div className="md:hidden h-16" aria-hidden="true" />
+    </div>
+  );
 }
-
-export default App
