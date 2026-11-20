@@ -14,6 +14,9 @@
  *   "downloadable" — supported, model not yet downloaded
  *   "downloading"  — model download in progress
  *   "unavailable"  — hardware / policy / version incompatible
+ *
+ * Only the surface PocketBridge actually uses is declared here:
+ * availability(), create(), session.prompt() and session.destroy().
  */
 
 export type LanguageModelAvailability =
@@ -29,8 +32,40 @@ export interface LanguageModelAvailabilityOptions {
   expectedOutputs?: Array<{ type: string; languages?: string[] }>;
 }
 
+/** Roles accepted in `initialPrompts`. A 'system' prompt must come first. */
+export type LanguageModelRole = 'system' | 'user' | 'assistant';
+
+export interface LanguageModelInitialPrompt {
+  role: LanguageModelRole;
+  content: string;
+}
+
+export interface LanguageModelCreateOptions extends LanguageModelAvailabilityOptions {
+  /** Seed the session with a system prompt and/or example turns. */
+  initialPrompts?: LanguageModelInitialPrompt[];
+  /** Aborting rejects create() with an AbortError and discards the session. */
+  signal?: AbortSignal;
+}
+
+export interface LanguageModelPromptOptions {
+  /** Aborting rejects prompt() with an AbortError. */
+  signal?: AbortSignal;
+}
+
+export interface LanguageModelSession {
+  /** Resolves with the model's full text response. */
+  prompt(input: string, options?: LanguageModelPromptOptions): Promise<string>;
+  /** Releases the session's resources. Always call when finished. */
+  destroy(): void;
+}
+
 export interface LanguageModelAPI {
   availability(options?: LanguageModelAvailabilityOptions): Promise<LanguageModelAvailability>;
+  /**
+   * Creates a session. If the model is not yet downloaded this can START a
+   * download, so PocketBridge only calls it after availability() === 'available'.
+   */
+  create(options?: LanguageModelCreateOptions): Promise<LanguageModelSession>;
 }
 
 declare global {

@@ -7,6 +7,7 @@ import { NoteCard } from '../components/NoteCard';
 import { NoteEditor } from '../components/NoteEditor';
 import { ConfirmDelete } from '../components/ConfirmDelete';
 import { AIFeatureCard } from '../components/AIFeatureCard';
+import { ExplainModal } from '../components/ExplainModal';
 import type { Note, Subject } from '../types';
 
 type NotesViewProps = {
@@ -33,6 +34,8 @@ export function NotesView({
   const [showEditor, setShowEditor] = useState(false);
   const [editingNote, setEditingNote] = useState<Note | null>(null);
   const [deletingNote, setDeletingNote] = useState<Note | null>(null);
+  const [explainSelectionId, setExplainSelectionId] = useState<string | null>(null);
+  const [explainingNote, setExplainingNote] = useState<Note | null>(null);
 
   const displayNotes = filterSubjectId
     ? notes.filter((n) => n.subjectId === filterSubjectId)
@@ -42,8 +45,20 @@ export function NotesView({
   const unpinned = displayNotes.filter((n) => !n.isPinned);
   const subject = subjects.find((s) => s.id === filterSubjectId);
 
+  // Note picker for Explain: same order as the grid. If the chosen note was
+  // deleted or filtered out, fall back to the first visible note.
+  const explainOptions = [...pinned, ...unpinned];
+  const explainTarget: Note | undefined =
+    explainOptions.find((n) => n.id === explainSelectionId) ?? explainOptions[0];
+
   function subjectOf(note: Note) {
     return subjects.find((s) => s.id === note.subjectId);
+  }
+
+  function handleExplain() {
+    // Ignore repeat clicks while an explanation is already open/generating.
+    if (!explainTarget || explainingNote) return;
+    setExplainingNote(explainTarget);
   }
 
   return (
@@ -165,17 +180,47 @@ export function NotesView({
               <h2 id="ai-heading" className="text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">
                 AI Learning Tools
               </h2>
-              <span className="text-xs text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-full px-2 py-0.5">
-                Coming soon
-              </span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <AIFeatureCard
                 icon="explain"
                 title="Explain"
                 description="Deep concept breakdowns"
-                detail="Select any note and get a clear, step-by-step explanation powered by on-device or cloud AI."
-              />
+                detail="Pick a note and get a clear explanation generated on your device by Chrome's built-in AI. Nothing is sent to the cloud."
+                action={{
+                  label: 'Explain note',
+                  onClick: handleExplain,
+                  disabled: !explainTarget || explainingNote !== null,
+                  disabledReason: 'Choose a note to explain',
+                }}
+              >
+                <div>
+                  <label
+                    htmlFor="explain-note-select"
+                    className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1"
+                  >
+                    Note to explain
+                  </label>
+                  <select
+                    id="explain-note-select"
+                    value={explainTarget?.id ?? ''}
+                    onChange={(e) => setExplainSelectionId(e.target.value || null)}
+                    className="
+                      w-full px-3 py-2 rounded-lg border text-sm
+                      bg-white dark:bg-gray-800
+                      text-gray-900 dark:text-white
+                      border-gray-300 dark:border-gray-700
+                      focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent
+                    "
+                  >
+                    {explainOptions.map((n) => (
+                      <option key={n.id} value={n.id}>
+                        {n.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </AIFeatureCard>
               <AIFeatureCard
                 icon="flashcards"
                 title="Flashcards"
@@ -215,6 +260,13 @@ export function NotesView({
           title={deletingNote.title}
           onConfirm={() => onDeleteNote(deletingNote.id)}
           onClose={() => setDeletingNote(null)}
+        />
+      )}
+
+      {explainingNote && (
+        <ExplainModal
+          note={explainingNote}
+          onClose={() => setExplainingNote(null)}
         />
       )}
     </div>
