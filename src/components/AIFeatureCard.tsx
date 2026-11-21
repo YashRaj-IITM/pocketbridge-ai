@@ -3,9 +3,13 @@
  *
  * Without an `action` it is a disabled "coming soon" placeholder and never
  * simulates AI. With an `action` it becomes a live card with an enabled button.
+ *
+ * The `inferenceSource` prop optionally replaces the static "On-device" badge
+ * with a live badge that reflects which inference path actually ran.
  */
 import type { ReactNode } from 'react';
-import { Sparkles, Brain, BookOpen, HelpCircle, Lock, Cpu } from 'lucide-react';
+import { Sparkles, Brain, BookOpen, HelpCircle, Lock, Cpu, Cloud, Loader2 } from 'lucide-react';
+import type { InferenceSource } from '../hooks/useExplainNote';
 
 type AIFeatureCardAction = {
   label: string;
@@ -24,6 +28,13 @@ type AIFeatureCardProps = {
   action?: AIFeatureCardAction;
   /** Extra controls (for example a note picker) shown above the button. */
   children?: ReactNode;
+  /**
+   * Which inference path is active. When present and the card is live:
+   *  - null / undefined → shows static "Hybrid AI" badge (checking)
+   *  - 'on-device'      → Gemini Nano badge
+   *  - 'cloud'          → Cloud AI badge
+   */
+  inferenceSource?: InferenceSource;
 };
 
 const ICONS = {
@@ -32,6 +43,32 @@ const ICONS = {
   quiz: <HelpCircle size={20} className="text-emerald-500" />,
 };
 
+function InferenceBadge({ source }: { source: InferenceSource }) {
+  if (source === 'on-device') {
+    return (
+      <span className="absolute top-3 right-3 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800">
+        <Cpu size={10} aria-hidden="true" />
+        On-device
+      </span>
+    );
+  }
+  if (source === 'cloud') {
+    return (
+      <span className="absolute top-3 right-3 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
+        <Cloud size={10} aria-hidden="true" />
+        Cloud AI
+      </span>
+    );
+  }
+  // null = still checking which path will run
+  return (
+    <span className="absolute top-3 right-3 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-gray-50 dark:bg-gray-800 text-gray-500 dark:text-gray-400 border border-gray-200 dark:border-gray-700">
+      <Loader2 size={10} className="animate-spin" aria-hidden="true" />
+      Hybrid AI
+    </span>
+  );
+}
+
 export function AIFeatureCard({
   icon,
   title,
@@ -39,6 +76,7 @@ export function AIFeatureCard({
   detail,
   action,
   children,
+  inferenceSource,
 }: AIFeatureCardProps) {
   if (action) {
     return (
@@ -49,11 +87,7 @@ export function AIFeatureCard({
           bg-white dark:bg-gray-900
         "
       >
-        {/* On-device badge */}
-        <span className="absolute top-3 right-3 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800">
-          <Cpu size={10} aria-hidden="true" />
-          On-device
-        </span>
+        <InferenceBadge source={inferenceSource ?? null} />
 
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 flex items-center justify-center">

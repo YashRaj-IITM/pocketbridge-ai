@@ -1,21 +1,20 @@
 /**
- * useFlashcards — generates exactly five flashcards from a note with Chrome's
- * on-device LanguageModel (Prompt API).
+ * useFlashcards — generates exactly five flashcards from a note using genuine
+ * hybrid AI inference: Chrome's on-device Gemini Nano via the Prompt API first,
+ * with automatic fallback to Firebase AI Logic (Gemini in the cloud).
  *
- * Rules (same as useExplainNote):
- *  - Never simulates a response and never falls back to a cloud provider.
- *  - Calls availability() first and only calls create() when it returns
- *    'available', so it can never start a model download.
- *  - Always destroys the session in `finally`.
- *  - Aborts in-flight work and ignores late results when the component
- *    unmounts (modal closed) or the note changes.
+ * Inference path priority:
+ *  1. Chrome Prompt API (window.LanguageModel) — on-device, never triggers download.
+ *  2. Firebase AI Logic hybrid (InferenceMode.PREFER_ON_DEVICE) — SDK tries on-device
+ *     first via ChromeAdapter, then Gemini 2.0 Flash in the cloud.
+ *  3. Neither available → status 'api-not-supported'.
  *
- * Extra for flashcards:
- *  - Asks the model for JSON via `responseConstraint` (a JSON Schema). If the
- *    browser rejects that option the prompt is retried once without it.
- *  - The model's output is ALWAYS parsed and validated, whether or not the
- *    constraint was honoured. Anything that is not exactly five cards with a
- *    nonempty question and answer becomes an error, never a partial success.
+ * Rules:
+ *  - Never simulates a response.
+ *  - Never starts a Gemini Nano download.
+ *  - Always destroys the Prompt API session in `finally`.
+ *  - Aborts in-flight work when the component unmounts.
+ *  - Validates JSON output from both paths before accepting it.
  */
 import { useState, useEffect, useCallback } from 'react';
 import type {
@@ -23,6 +22,9 @@ import type {
   LanguageModelSession,
 } from '../types/languageModel.d.ts';
 import type { Note } from '../types';
+import { generateContent } from '../lib/hybridAI';
+import { isCloudAIAvailable } from '../lib/firebase';
+import type { InferenceSource } from './useExplainNote';
 
 export const FLASHCARD_COUNT = 5;
 
@@ -47,14 +49,15 @@ export type FlashcardsState = {
   cards: Flashcard[] | null;
   /** Human-readable error, only when status === 'error'. */
   errorMessage: string | null;
+  /** Which inference path produced the result. */
+  source: InferenceSource;
 };
 
 type FlashcardsInput = Pick<Note, 'title' | 'content'>;
 
-const CHECKING: FlashcardsState = { status: 'checking', cards: null, errorMessage: null };
-const GENERATING: FlashcardsState = { status: 'generating', cards: null, errorMessage: null };
+const CHECKING: FlashcardsState = { status: 'checking', cards: null, errorMessage: null, source: null };
+const GENERATING: FlashcardsState = { status: 'generating', cards: null, errorMessage: null, source: null };
 
-/** Same language options as useExplainNote / useAIDiagnostics. */
 const MODEL_OPTIONS: LanguageModelAvailabilityOptions = {
   expectedInputs: [{ type: 'text', languages: ['en'] }],
   expectedOutputs: [{ type: 'text', languages: ['en'] }],
@@ -72,7 +75,6 @@ const SYSTEM_PROMPT = [
   '{"flashcards":[{"question":"...","answer":"..."}]}',
 ].join(' ');
 
-/** JSON Schema handed to the model via `responseConstraint`. */
 const RESPONSE_SCHEMA: Record<string, unknown> = {
   type: 'object',
   properties: {
@@ -114,19 +116,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** Parses JSON text, tolerating code fences or a sentence around the JSON. */
 function parseJsonLoosely(raw: string): unknown {
   let text = raw.trim();
-
   const fenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(text);
   if (fenced?.[1] !== undefined) text = fenced[1].trim();
-
-  try {
-    return JSON.parse(text);
-  } catch {
-    // Fall through: look for JSON embedded in surrounding prose.
-  }
-
+  try { return JSON.parse(text); } catch { /* fall through */ }
   const spans = [
     { open: '{', close: '}' },
     { open: '[', close: ']' },
@@ -134,56 +128,34 @@ function parseJsonLoosely(raw: string): unknown {
     .map(({ open, close }) => ({ start: text.indexOf(open), end: text.lastIndexOf(close) }))
     .filter(({ start, end }) => start !== -1 && end > start)
     .sort((a, b) => a.start - b.start);
-
   for (const { start, end } of spans) {
-    try {
-      return JSON.parse(text.slice(start, end + 1));
-    } catch {
-      // Try the next candidate.
-    }
+    try { return JSON.parse(text.slice(start, end + 1)); } catch { /* try next */ }
   }
   throw new Error('The model did not return valid JSON, so no flashcards could be read.');
 }
 
-/**
- * Validates raw model output. Returns exactly FLASHCARD_COUNT cards or throws
- * an Error whose message is safe to show to the user.
- */
 export function parseFlashcards(raw: string): Flashcard[] {
-  if (raw.trim() === '') {
-    throw new Error('The model returned an empty response.');
-  }
-
+  if (raw.trim() === '') throw new Error('The model returned an empty response.');
   const parsed = parseJsonLoosely(raw);
   const list = Array.isArray(parsed)
     ? parsed
     : isRecord(parsed) && Array.isArray(parsed.flashcards)
       ? (parsed.flashcards as unknown[])
       : null;
-
-  if (list === null) {
-    throw new Error('The model reply did not contain a list of flashcards.');
-  }
+  if (list === null) throw new Error('The model reply did not contain a list of flashcards.');
   if (list.length !== FLASHCARD_COUNT) {
     throw new Error(
       `The model returned ${list.length} flashcard${list.length === 1 ? '' : 's'} instead of ${FLASHCARD_COUNT}.`,
     );
   }
-
   return list.map((item, i): Flashcard => {
     const question = isRecord(item) && typeof item.question === 'string' ? item.question.trim() : '';
     const answer = isRecord(item) && typeof item.answer === 'string' ? item.answer.trim() : '';
-    if (question === '' || answer === '') {
-      throw new Error(`Flashcard ${i + 1} is missing its question or its answer.`);
-    }
+    if (question === '' || answer === '') throw new Error(`Flashcard ${i + 1} is missing its question or answer.`);
     return { question, answer };
   });
 }
 
-/**
- * Prompts with `responseConstraint` first. If the browser rejects the option
- * (older Chrome builds), retries once without it; validation still applies.
- */
 async function promptForFlashcards(
   session: LanguageModelSession,
   prompt: string,
@@ -198,67 +170,68 @@ async function promptForFlashcards(
   }
 }
 
-/**
- * Runs one full generation cycle and RETURNS the final state. It never calls
- * setState itself, so the caller decides whether the result is still wanted.
- */
 async function generateFlashcards(
   note: FlashcardsInput,
   signal: AbortSignal,
   onGenerating: () => void,
 ): Promise<FlashcardsState> {
-  const api = window.LanguageModel;
-
-  // ── Guard 1: API existence ───────────────────────────────────────────────
-  if (typeof api === 'undefined') {
-    return { status: 'api-not-supported', cards: null, errorMessage: null };
+  if (note.content.trim() === '') {
+    return { status: 'error', cards: null, errorMessage: 'This note has no content to study. Add some text and try again.', source: null };
   }
 
-  let session: Awaited<ReturnType<typeof api.create>> | undefined;
-  try {
-    if (note.content.trim() === '') {
-      throw new Error('This note has no content to study. Add some text and try again.');
+  const promptApi = window.LanguageModel;
+
+  // ── Path 1: Chrome Prompt API (on-device Gemini Nano) ────────────────────
+  if (typeof promptApi !== 'undefined') {
+    const availability = await promptApi.availability(MODEL_OPTIONS);
+    signal.throwIfAborted();
+
+    if (availability === 'available') {
+      let session: Awaited<ReturnType<typeof promptApi.create>> | undefined;
+      try {
+        onGenerating();
+        session = await promptApi.create({
+          ...MODEL_OPTIONS,
+          initialPrompts: [{ role: 'system', content: SYSTEM_PROMPT }],
+          signal,
+        });
+        signal.throwIfAborted();
+        const text = await promptForFlashcards(session, buildPrompt(note), signal);
+        signal.throwIfAborted();
+        return { status: 'success', cards: parseFlashcards(text), errorMessage: null, source: 'on-device' };
+      } catch (err) {
+        signal.throwIfAborted();
+        return { status: 'error', cards: null, errorMessage: toErrorMessage(err), source: null };
+      } finally {
+        try { session?.destroy(); } catch { /* Ignore cleanup errors. */ }
+      }
     }
 
-    // ── Guard 2: availability — never create() unless the model is ready ───
-    const availability = await api.availability(MODEL_OPTIONS);
-    signal.throwIfAborted();
-
-    switch (availability) {
-      case 'available':
-        break;
-      case 'downloadable':
-      case 'downloading':
-      case 'unavailable':
-        return { status: availability, cards: null, errorMessage: null };
-      default:
-        throw new Error(`Unexpected availability value from API: "${String(availability)}"`);
+    if (!isCloudAIAvailable()) {
+      if (availability === 'downloadable' || availability === 'downloading' || availability === 'unavailable') {
+        return { status: availability, cards: null, errorMessage: null, source: null };
+      }
     }
+  }
 
-    onGenerating();
-
-    // ── Generate ───────────────────────────────────────────────────────────
-    session = await api.create({
-      ...MODEL_OPTIONS,
-      initialPrompts: [{ role: 'system', content: SYSTEM_PROMPT }],
-      signal,
-    });
-    signal.throwIfAborted();
-
-    const text = await promptForFlashcards(session, buildPrompt(note), signal);
-    signal.throwIfAborted();
-
-    // ── Validate: never report success for incomplete output ───────────────
-    return { status: 'success', cards: parseFlashcards(text), errorMessage: null };
-  } catch (err) {
-    return { status: 'error', cards: null, errorMessage: toErrorMessage(err) };
-  } finally {
+  // ── Path 2: Firebase AI Logic hybrid ─────────────────────────────────────
+  if (isCloudAIAvailable()) {
     try {
-      session?.destroy();
-    } catch {
-      // A failed destroy must not mask the real result.
+      onGenerating();
+      const fullPrompt = `${SYSTEM_PROMPT}\n\n${buildPrompt(note)}`;
+      const result = await generateContent(fullPrompt, signal);
+      signal.throwIfAborted();
+      if (!result || !result.text) throw new Error('The cloud model returned an empty response.');
+      const src: InferenceSource = result.source === 'on_device' ? 'on-device' : 'cloud';
+      return { status: 'success', cards: parseFlashcards(result.text), errorMessage: null, source: src };
+    } catch (err) {
+      signal.throwIfAborted();
+      return { status: 'error', cards: null, errorMessage: toErrorMessage(err), source: null };
     }
   }
+
+  // ── Path 3: Neither available ─────────────────────────────────────────────
+  return { status: 'api-not-supported', cards: null, errorMessage: null, source: null };
 }
 
 export function useFlashcards(note: FlashcardsInput) {
@@ -269,20 +242,15 @@ export function useFlashcards(note: FlashcardsInput) {
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-
     void generateFlashcards({ title, content }, signal, () => {
       if (!signal.aborted) setState(GENERATING);
     }).then((next) => {
       if (!signal.aborted) setState(next);
     });
-
-    // Runs on unmount, on note change and before each retry: aborts in-flight
-    // create()/prompt() and makes any late result a no-op.
     return () => controller.abort();
   }, [title, content, attempt]);
 
   const isBusy = state.status === 'checking' || state.status === 'generating';
-
   const regenerate = useCallback(() => {
     if (isBusy) return;
     setState(CHECKING);
