@@ -11,6 +11,7 @@ import {
   Database,
   Cpu,
   RefreshCw,
+  Loader2,
 } from 'lucide-react';
 import { useState } from 'react';
 import type { Note, Subject } from '../types';
@@ -18,6 +19,7 @@ import {
   useAIDiagnostics,
   type DiagnosticStatus,
 } from '../hooks/useAIDiagnostics';
+import { initializeDeviceModel } from '../lib/hybridAI';
 
 type SettingsViewProps = {
   notes: Note[];
@@ -77,6 +79,42 @@ export function SettingsView({
   const { result, check } = useAIDiagnostics();
 
   const isChecking = result.status === 'checking';
+
+  const [initStatus, setInitStatus] = useState<
+    'idle' | 'initializing' | 'downloading' | 'success' | 'error'
+  >('idle');
+  const [downloadProgress, setDownloadProgress] = useState<number | null>(null);
+  const [initErrorMessage, setInitErrorMessage] = useState<string | null>(null);
+
+  const isInitializing = initStatus === 'initializing' || initStatus === 'downloading';
+
+  async function handlePrewarmModel() {
+    if (isInitializing) return;
+    setInitStatus('initializing');
+    setDownloadProgress(null);
+    setInitErrorMessage(null);
+
+    try {
+      const ok = await initializeDeviceModel((progress: number) => {
+        setInitStatus('downloading');
+        setDownloadProgress(Math.round(progress * 100));
+      });
+
+      if (!ok) {
+        setInitStatus('error');
+        setInitErrorMessage(
+          'Firebase AI Logic is not configured. Add Firebase credentials to .env.local to prepare the model.',
+        );
+      } else {
+        setInitStatus('success');
+      }
+    } catch (err) {
+      setInitStatus('error');
+      setInitErrorMessage(
+        err instanceof Error ? err.message : 'Failed to initialize on-device model.',
+      );
+    }
+  }
 
   return (
     <div className="flex-1 overflow-y-auto">
@@ -258,6 +296,72 @@ export function SettingsView({
             A successful availability check does not
             automatically enable PocketBridge AI features.
           </p>
+
+          {/* On-device model preparation via Firebase AI Logic */}
+          <div className="mt-6 pt-6 border-t border-gray-100 dark:border-gray-800">
+            <h3 className="font-medium text-gray-900 dark:text-white text-sm mb-1">
+              On-Device Model Preparation
+            </h3>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
+              Pre-warm Chrome's Gemini Nano through Firebase AI Logic. This prepares the local model for offline use following an explicit user gesture. It will never download automatically in the background.
+            </p>
+
+            <button
+              type="button"
+              onClick={() => void handlePrewarmModel()}
+              disabled={isInitializing}
+              className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed text-gray-800 dark:text-gray-200 transition-colors"
+            >
+              <Cpu
+                size={14}
+                className={isInitializing ? 'animate-pulse text-violet-600 dark:text-violet-400' : ''}
+              />
+              {initStatus === 'initializing'
+                ? 'Connecting to Firebase...'
+                : initStatus === 'downloading'
+                  ? `Downloading model (${downloadProgress ?? 0}%)…`
+                  : 'Prepare On-Device Model'}
+            </button>
+
+            {initStatus !== 'idle' && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="mt-3 rounded-lg bg-gray-50 dark:bg-gray-800 p-3 text-xs space-y-1.5"
+              >
+                {initStatus === 'initializing' && (
+                  <p className="text-gray-600 dark:text-gray-300 flex items-center gap-1.5">
+                    <Loader2 size={12} className="animate-spin text-violet-500" />
+                    Connecting to Firebase AI Logic and checking device model status…
+                  </p>
+                )}
+                {initStatus === 'downloading' && (
+                  <div>
+                    <p className="text-gray-600 dark:text-gray-300 mb-1 flex items-center gap-1.5">
+                      <Loader2 size={12} className="animate-spin text-violet-500" />
+                      Downloading on-device model ({downloadProgress ?? 0}%)…
+                    </p>
+                    <div className="w-full bg-gray-200 dark:bg-gray-700 h-1.5 rounded-full overflow-hidden">
+                      <div
+                        className="bg-violet-600 h-1.5 rounded-full transition-all duration-300"
+                        style={{ width: `${downloadProgress ?? 0}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
+                {initStatus === 'success' && (
+                  <p className="text-emerald-700 dark:text-emerald-400 font-medium">
+                    ✓ On-device model initialized and ready for hybrid inference.
+                  </p>
+                )}
+                {initStatus === 'error' && (
+                  <p className="text-red-700 dark:text-red-400">
+                    ✕ {initErrorMessage}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
         </section>
 
         {/* Privacy */}

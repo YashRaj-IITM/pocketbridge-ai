@@ -23,6 +23,8 @@ import {
   Info,
   ChevronLeft,
   ChevronRight,
+  Cpu,
+  Cloud,
 } from 'lucide-react';
 import { useFlashcards, FLASHCARD_COUNT } from '../hooks/useFlashcards';
 import type { FlashcardsStatus } from '../hooks/useFlashcards';
@@ -38,24 +40,12 @@ const FOCUSABLE =
 
 /** Explanations for states where the model cannot be used. No download is started. */
 const UNAVAILABLE_COPY: Record<
-  Extract<FlashcardsStatus, 'api-not-supported' | 'downloadable' | 'downloading' | 'unavailable'>,
+  Extract<FlashcardsStatus, 'unavailable'>,
   { heading: string; body: string }
 > = {
-  'api-not-supported': {
-    heading: "This browser doesn't support on-device AI",
-    body: "Chrome's built-in LanguageModel API wasn't found. Use a recent desktop version of Chrome with the Prompt API enabled, then try again.",
-  },
-  downloadable: {
-    heading: 'The on-device model is not downloaded yet',
-    body: "Chrome supports the model but hasn't downloaded it. PocketBridge never starts a download on its own. Once the model is installed in Chrome, use Try again.",
-  },
-  downloading: {
-    heading: 'The on-device model is still downloading',
-    body: 'Chrome is downloading the model right now. Wait for it to finish, then use Try again.',
-  },
   unavailable: {
-    heading: 'On-device AI is unavailable on this device',
-    body: "Chrome reports that the model can't run here because of hardware, storage, policy or version limits.",
+    heading: 'AI features unavailable',
+    body: 'Firebase AI Logic is not configured. Add Firebase credentials to .env.local to enable AI features, or use a supported browser with on-device AI.',
   },
 };
 
@@ -155,11 +145,7 @@ export function FlashcardsModal({ note, onClose }: FlashcardsModalProps) {
     if (e.target === e.currentTarget) onClose();
   }
 
-  const isUnavailableState =
-    status === 'api-not-supported' ||
-    status === 'downloadable' ||
-    status === 'downloading' ||
-    status === 'unavailable';
+  const isUnavailableState = status === 'unavailable';
 
   // aria-disabled (not `disabled`) keeps the button focusable, so keyboard
   // focus is never dropped when the first or last card is reached.
@@ -205,9 +191,21 @@ export function FlashcardsModal({ note, onClose }: FlashcardsModalProps) {
               >
                 {note.title}
               </h2>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                Flashcards generated on your device
-              </p>
+              <div className="flex items-center gap-2 mt-0.5">
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  AI flashcards — hybrid inference
+                </p>
+                {state.source === 'on-device' && (
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-violet-600 dark:text-violet-400">
+                    <Cpu size={11} aria-hidden="true" /> On-device (Gemini Nano)
+                  </span>
+                )}
+                {state.source === 'cloud' && (
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400">
+                    <Cloud size={11} aria-hidden="true" /> Cloud AI (Gemini)
+                  </span>
+                )}
+              </div>
             </div>
           </div>
           <button

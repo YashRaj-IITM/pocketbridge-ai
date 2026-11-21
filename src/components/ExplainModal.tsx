@@ -23,24 +23,12 @@ const FOCUSABLE =
 
 /** Explanations for states where the model cannot be used. No download is started. */
 const UNAVAILABLE_COPY: Record<
-  Extract<ExplainStatus, 'api-not-supported' | 'downloadable' | 'downloading' | 'unavailable'>,
+  Extract<ExplainStatus, 'unavailable'>,
   { heading: string; body: string }
 > = {
-  'api-not-supported': {
-    heading: "On-device AI and cloud AI are both unavailable",
-    body: "Chrome's LanguageModel API wasn't found and no Firebase credentials are configured. Enable the Prompt API flag in Chrome or add Firebase config to .env.local to use cloud AI.",
-  },
-  downloadable: {
-    heading: 'The on-device model is not downloaded yet',
-    body: "Chrome supports the model but hasn't downloaded it. PocketBridge never starts a download on its own. Once the model is installed in Chrome, use Try again.",
-  },
-  downloading: {
-    heading: 'The on-device model is still downloading',
-    body: 'Chrome is downloading the model right now. Wait for it to finish, then use Try again.',
-  },
   unavailable: {
-    heading: 'On-device AI is unavailable on this device',
-    body: "Chrome reports that the model can't run here because of hardware, storage, policy or version limits.",
+    heading: 'AI features unavailable',
+    body: 'Firebase AI Logic is not configured. Add Firebase credentials to .env.local to enable AI features, or use a supported browser with on-device AI.',
   },
 };
 
@@ -52,7 +40,7 @@ function SourceLabel({ source }: { source: InferenceSource }) {
   );
   if (source === 'cloud') return (
     <span className="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400">
-      <Cloud size={11} aria-hidden="true" /> Cloud AI (Gemini 2.0 Flash)
+      <Cloud size={11} aria-hidden="true" /> Cloud AI (Gemini)
     </span>
   );
   return null;
@@ -106,11 +94,7 @@ export function ExplainModal({ note, onClose }: ExplainModalProps) {
   }
 
   const { status } = state;
-  const isUnavailableState =
-    status === 'api-not-supported' ||
-    status === 'downloadable' ||
-    status === 'downloading' ||
-    status === 'unavailable';
+  const isUnavailableState = status === 'unavailable';
 
   return (
     <div

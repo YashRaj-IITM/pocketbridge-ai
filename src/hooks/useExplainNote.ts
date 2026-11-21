@@ -1,26 +1,23 @@
 /**
- * useExplainNote — generates an explanation of a note using genuine hybrid AI
- * inference: Chrome's on-device Gemini Nano via the Prompt API first, with
- * automatic fallback to Firebase AI Logic (Gemini in the cloud) when on-device
- * inference is unavailable or unconfigured.
+ * useExplainNote — generates an AI explanation of a note using Firebase AI
+ * Logic with InferenceMode.PREFER_ON_DEVICE.
  *
- * Inference path priority:
- *  1. Chrome Prompt API (window.LanguageModel) — Gemini Nano, fully on-device.
- *     Only runs when availability() === 'available'; never triggers a download.
- *  2. Firebase AI Logic hybrid (InferenceMode.PREFER_ON_DEVICE) — the SDK tries
- *     on-device via ChromeAdapter first, then falls back to Gemini 2.0 Flash in
- *     the cloud. Used when the Prompt API is absent or the model is not ready.
- *  3. Neither available → status 'api-not-supported' with a clear message.
+ * The Firebase SDK owns both paths:
+ *  - On-device: SDK's ChromeAdapter calls Chrome's Gemini Nano internally.
+ *  - Cloud:     SDK falls back to the configured Gemini cloud model.
+ *
+ * We never call window.LanguageModel directly for content generation. The SDK
+ * handles the routing. result.response.inferenceSource tells us which path ran.
  *
  * Rules:
  *  - Never simulates a response.
- *  - Never starts a Gemini Nano download (availability guard).
- *  - Always destroys the Prompt API session in `finally`.
- *  - Aborts in-flight work and ignores late results when the component unmounts.
+ *  - Never triggers a Gemini Nano download on page load.
+ *  - initializeDeviceModel() is exposed via regenerate(true) so Settings can
+ *    pre-warm after a user gesture.
+ *  - Aborts in-flight work when the component unmounts or note changes.
  *  - Surfaces which inference path actually ran (on-device vs cloud).
  */
 import { useState, useEffect, useCallback } from 'react';
-import type { LanguageModelAvailabilityOptions } from '../types/languageModel.d.ts';
 import type { Note } from '../types';
 import { generateContent } from '../lib/hybridAI';
 import { isCloudAIAvailable } from '../lib/firebase';
@@ -29,9 +26,6 @@ export type ExplainStatus =
   | 'checking'
   | 'generating'
   | 'success'
-  | 'api-not-supported'
-  | 'downloadable'
-  | 'downloading'
   | 'unavailable'
   | 'error';
 
@@ -53,12 +47,6 @@ type ExplainInput = Pick<Note, 'title' | 'content'>;
 const CHECKING: ExplainState = { status: 'checking', explanation: null, errorMessage: null, source: null };
 const GENERATING: ExplainState = { status: 'generating', explanation: null, errorMessage: null, source: null };
 
-/** Same language options as useAIDiagnostics, so both check the same thing. */
-const MODEL_OPTIONS: LanguageModelAvailabilityOptions = {
-  expectedInputs: [{ type: 'text', languages: ['en'] }],
-  expectedOutputs: [{ type: 'text', languages: ['en'] }],
-};
-
 const SYSTEM_PROMPT = [
   'You are a patient tutor inside a note-taking app.',
   "Explain the student's note clearly in plain language.",
@@ -70,22 +58,17 @@ const SYSTEM_PROMPT = [
 ].join(' ');
 
 function buildPrompt({ title, content }: ExplainInput): string {
-  return `Title: ${title}\n\nNote:\n${content}\n\nExplain this note.`;
+  return `${SYSTEM_PROMPT}\n\nTitle: ${title}\n\nNote:\n${content}\n\nExplain this note.`;
 }
 
 function toErrorMessage(err: unknown): string {
-  if (err instanceof Error) {
-    if (err.name === 'QuotaExceededError') {
-      return 'This note is too long for the on-device model. Try a shorter note.';
-    }
-    return err.message || err.name;
-  }
+  if (err instanceof Error) return err.message || err.name;
   if (typeof err === 'string') return err;
   return 'Unknown error';
 }
 
 /**
- * Runs one full explain cycle and RETURNS the final state. It never calls
+ * Runs one full explain cycle and RETURNS the final state. Never calls
  * setState itself, so the caller decides whether the result is still wanted.
  */
 async function generateExplanation(
@@ -102,60 +85,37 @@ async function generateExplanation(
     };
   }
 
-  const promptApi = window.LanguageModel;
+  if (!isCloudAIAvailable()) {
+    return {
+      status: 'unavailable',
+      explanation: null,
+      errorMessage:
+        'Firebase AI Logic is not configured. Add Firebase credentials to .env.local to enable AI features.',
+      source: null,
+    };
+  }
 
-  // ── Path 1: Chrome Prompt API (Gemini Nano, on-device) ───────────────────
-  if (typeof promptApi !== 'undefined') {
-    const availability = await promptApi.availability(MODEL_OPTIONS);
+  signal.throwIfAborted();
+  onGenerating();
+
+  try {
+    const result = await generateContent(buildPrompt(note), signal);
     signal.throwIfAborted();
 
-    if (availability === 'available') {
-      let session: Awaited<ReturnType<typeof promptApi.create>> | undefined;
-      try {
-        onGenerating();
-        session = await promptApi.create({
-          ...MODEL_OPTIONS,
-          initialPrompts: [{ role: 'system', content: SYSTEM_PROMPT }],
-          signal,
-        });
-        const text = await session.prompt(buildPrompt(note), { signal });
-        if (text.trim() === '') throw new Error('The model returned an empty response.');
-        return { status: 'success', explanation: text.trim(), errorMessage: null, source: 'on-device' };
-      } catch (err) {
-        signal.throwIfAborted();
-        return { status: 'error', explanation: null, errorMessage: toErrorMessage(err), source: null };
-      } finally {
-        try { session?.destroy(); } catch { /* Ignore cleanup errors. */ }
-      }
+    if (!result || !result.text) {
+      throw new Error('The model returned an empty response.');
     }
 
-    // Model not ready AND cloud is not configured → surface the specific state.
-    if (!isCloudAIAvailable()) {
-      if (availability === 'downloadable' || availability === 'downloading' || availability === 'unavailable') {
-        return { status: availability, explanation: null, errorMessage: null, source: null };
-      }
-    }
-    // Otherwise fall through to cloud path below.
+    const src: InferenceSource =
+      result.source === 'on_device' ? 'on-device'
+      : result.source === 'in_cloud' ? 'cloud'
+      : null;
+
+    return { status: 'success', explanation: result.text, errorMessage: null, source: src };
+  } catch (err) {
+    signal.throwIfAborted();
+    return { status: 'error', explanation: null, errorMessage: toErrorMessage(err), source: null };
   }
-
-  // ── Path 2: Firebase AI Logic hybrid (PREFER_ON_DEVICE → cloud fallback) ─
-  if (isCloudAIAvailable()) {
-    try {
-      onGenerating();
-      const fullPrompt = `${SYSTEM_PROMPT}\n\n${buildPrompt(note)}`;
-      const result = await generateContent(fullPrompt, signal);
-      signal.throwIfAborted();
-      if (!result || !result.text) throw new Error('The cloud model returned an empty response.');
-      const src: InferenceSource = result.source === 'on_device' ? 'on-device' : 'cloud';
-      return { status: 'success', explanation: result.text, errorMessage: null, source: src };
-    } catch (err) {
-      signal.throwIfAborted();
-      return { status: 'error', explanation: null, errorMessage: toErrorMessage(err), source: null };
-    }
-  }
-
-  // ── Path 3: Neither available ─────────────────────────────────────────────
-  return { status: 'api-not-supported', explanation: null, errorMessage: null, source: null };
 }
 
 export function useExplainNote(note: ExplainInput) {
