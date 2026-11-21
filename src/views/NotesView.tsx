@@ -9,6 +9,7 @@ import { ConfirmDelete } from '../components/ConfirmDelete';
 import { AIFeatureCard } from '../components/AIFeatureCard';
 import { ExplainModal } from '../components/ExplainModal';
 import { FlashcardsModal } from '../components/FlashcardsModal';
+import { QuizModal } from '../components/QuizModal';
 import type { Note, Subject } from '../types';
 
 type NotesViewProps = {
@@ -39,6 +40,8 @@ export function NotesView({
   const [explainingNote, setExplainingNote] = useState<Note | null>(null);
   const [flashcardsSelectionId, setFlashcardsSelectionId] = useState<string | null>(null);
   const [flashcardsNote, setFlashcardsNote] = useState<Note | null>(null);
+  const [quizSelectionId, setQuizSelectionId] = useState<string | null>(null);
+  const [quizNote, setQuizNote] = useState<Note | null>(null);
 
   const displayNotes = filterSubjectId
     ? notes.filter((n) => n.subjectId === filterSubjectId)
@@ -59,6 +62,10 @@ export function NotesView({
   const flashcardsTarget: Note | undefined =
     explainOptions.find((n) => n.id === flashcardsSelectionId) ?? explainOptions[0];
 
+  // Note picker for Quiz: same options and fallback rules.
+  const quizTarget: Note | undefined =
+    explainOptions.find((n) => n.id === quizSelectionId) ?? explainOptions[0];
+
   function subjectOf(note: Note) {
     return subjects.find((s) => s.id === note.subjectId);
   }
@@ -73,6 +80,11 @@ export function NotesView({
     // Ignore repeat clicks while flashcards are already open/generating.
     if (!flashcardsTarget || flashcardsNote) return;
     setFlashcardsNote(flashcardsTarget);
+  }
+
+  function handleQuiz() {
+    if (!quizTarget || quizNote) return;
+    setQuizNote(quizTarget);
   }
 
   return (
@@ -277,9 +289,42 @@ export function NotesView({
               <AIFeatureCard
                 icon="quiz"
                 title="Quiz Me"
-                description="Adaptive practice questions"
-                detail="Test your knowledge with questions generated from your own notes."
-              />
+                description="Five multiple-choice practice questions"
+                detail="Pick a note and test yourself with five questions generated on your device by Chrome's built-in AI. Nothing is sent to the cloud."
+                action={{
+                  label: 'Start quiz',
+                  onClick: handleQuiz,
+                  disabled: !quizTarget || quizNote !== null,
+                  disabledReason: 'Choose a note to quiz yourself on',
+                }}
+              >
+                <div>
+                  <label
+                    htmlFor="quiz-note-select"
+                    className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1"
+                  >
+                    Note for quiz
+                  </label>
+                  <select
+                    id="quiz-note-select"
+                    value={quizTarget?.id ?? ''}
+                    onChange={(e) => setQuizSelectionId(e.target.value || null)}
+                    className="
+                      w-full px-3 py-2 rounded-lg border text-sm
+                      bg-white dark:bg-gray-800
+                      text-gray-900 dark:text-white
+                      border-gray-300 dark:border-gray-700
+                      focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent
+                    "
+                  >
+                    {explainOptions.map((n) => (
+                      <option key={n.id} value={n.id}>
+                        {n.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </AIFeatureCard>
             </div>
           </section>
         )}
@@ -321,6 +366,13 @@ export function NotesView({
         <FlashcardsModal
           note={flashcardsNote}
           onClose={() => setFlashcardsNote(null)}
+        />
+      )}
+
+      {quizNote && (
+        <QuizModal
+          note={quizNote}
+          onClose={() => setQuizNote(null)}
         />
       )}
     </div>
