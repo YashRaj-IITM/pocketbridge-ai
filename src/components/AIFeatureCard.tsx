@@ -8,7 +8,7 @@
  * with a live badge that reflects which inference path actually ran.
  */
 import type { ReactNode } from 'react';
-import { Sparkles, Brain, BookOpen, HelpCircle, Lock, Cpu, Cloud, Loader2 } from 'lucide-react';
+import { Sparkles, Brain, BookOpen, HelpCircle, Lock, Cpu, Cloud } from 'lucide-react';
 import type { InferenceSource } from '../hooks/useExplainNote';
 
 type AIFeatureCardAction = {
@@ -62,10 +62,10 @@ function InferenceBadge({ source }: { source: InferenceSource }) {
       </span>
     );
   }
-  // null = still checking which path will run
+  // null = idle or still checking which path will run
   return (
     <span className="absolute top-3 right-3 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-gray-50 dark:bg-gray-800 text-gray-500 dark:text-gray-400 border border-gray-200 dark:border-gray-700">
-      <Loader2 size={10} className="animate-spin" aria-hidden="true" />
+      <Sparkles size={10} aria-hidden="true" />
       Hybrid AI
     </span>
   );

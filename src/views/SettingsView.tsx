@@ -374,19 +374,27 @@ export function SettingsView({
               />
             </div>
             <h2 className="font-semibold text-gray-900 dark:text-white text-sm">
-              Privacy
+              Privacy &amp; Data Handling
             </h2>
           </div>
 
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            PocketBridge AI stores all your notes locally
-            in your browser using{' '}
-            <code className="text-xs bg-gray-100 dark:bg-gray-800 px-1.5 py-0.5 rounded">
-              localStorage
-            </code>.
-            No data is sent to any server unless you opt in
-            to AI cloud features (coming soon).
-          </p>
+          <div className="text-sm text-gray-600 dark:text-gray-400 space-y-2.5 leading-relaxed">
+            <p>
+              Your notes and subjects are stored locally on your device in{' '}
+              <code className="text-xs bg-gray-100 dark:bg-gray-800 px-1.5 py-0.5 rounded text-gray-800 dark:text-gray-200">
+                localStorage
+              </code>.
+            </p>
+            <p>
+              AI learning tools (Explain, Flashcards, Quiz) use genuine hybrid inference and prefer on-device processing via Chrome&apos;s Gemini Nano whenever supported and available.
+            </p>
+            <p>
+              When on-device AI is unsupported, unavailable, or un-downloaded, selected note content is automatically sent to Google&apos;s cloud AI (Gemini) through Firebase AI Logic to complete your request.
+            </p>
+            <p>
+              The actual inference path used is always displayed upon completion with an <strong className="text-gray-900 dark:text-white">On-device</strong> or <strong className="text-gray-900 dark:text-white">Cloud AI</strong> badge. Please avoid entering sensitive personal or confidential information you do not wish processed in the cloud.
+            </p>
+          </div>
         </section>
 
         {/* About */}
