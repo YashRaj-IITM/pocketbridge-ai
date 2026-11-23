@@ -2,7 +2,7 @@
  * Notes view — the main dashboard panel.
  */
 import { useState } from 'react';
-import { Plus, Pin, FileText, Search } from 'lucide-react';
+import { Plus, Pin, FileText, Search, BookOpen } from 'lucide-react';
 import { NoteCard } from '../components/NoteCard';
 import { NoteEditor } from '../components/NoteEditor';
 import { ConfirmDelete } from '../components/ConfirmDelete';
@@ -141,10 +141,13 @@ export function NotesView({
               <Search size={18} />
             </button>
             <button
+              type="button"
               onClick={() => { setEditingNote(null); setShowEditor(true); }}
               className="
-                flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium
-                bg-violet-600 hover:bg-violet-700 text-white transition-colors
+                flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-semibold
+                bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs
+                focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-950
+                transition-colors min-h-[38px]
               "
             >
               <Plus size={16} />
@@ -182,9 +185,9 @@ export function NotesView({
         {/* Pinned section */}
         {pinned.length > 0 && (
           <section aria-labelledby="pinned-heading">
-            <h2 id="pinned-heading" className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500 mb-3">
+            <h2 id="pinned-heading" className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-3">
               <Pin size={12} />
-              Pinned
+              Pinned Notes
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
               {pinned.map((note) => (
@@ -192,6 +195,8 @@ export function NotesView({
                   key={note.id}
                   note={note}
                   subject={subjectOf(note)}
+                  isSelectedForStudy={selectedStudyNote?.id === note.id}
+                  onSelectForStudy={() => setSelectedStudyNoteId(note.id)}
                   onEdit={() => { setEditingNote(note); setShowEditor(true); }}
                   onDelete={() => setDeletingNote(note)}
                   onTogglePin={() => onTogglePin(note.id)}
@@ -205,8 +210,8 @@ export function NotesView({
         {unpinned.length > 0 && (
           <section aria-labelledby="notes-heading">
             {pinned.length > 0 && (
-              <h2 id="notes-heading" className="text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500 mb-3">
-                Notes
+              <h2 id="notes-heading" className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-3">
+                All Notes
               </h2>
             )}
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -215,6 +220,8 @@ export function NotesView({
                   key={note.id}
                   note={note}
                   subject={subjectOf(note)}
+                  isSelectedForStudy={selectedStudyNote?.id === note.id}
+                  onSelectForStudy={() => setSelectedStudyNoteId(note.id)}
                   onEdit={() => { setEditingNote(note); setShowEditor(true); }}
                   onDelete={() => setDeletingNote(note)}
                   onTogglePin={() => onTogglePin(note.id)}
@@ -226,17 +233,65 @@ export function NotesView({
 
         {/* AI features section */}
         {displayNotes.length > 0 && (
-          <section aria-labelledby="ai-heading" className="pt-4 border-t border-gray-100 dark:border-gray-800">
+          <section aria-labelledby="ai-heading" className="pt-6 border-t border-slate-200/80 dark:border-gray-800">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-4">
               <div>
-                <h2 id="ai-heading" className="text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">
+                <h2 id="ai-heading" className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                   AI Learning Tools
                 </h2>
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   Generated materials save locally in your browser for instant review without new AI requests.
                 </p>
               </div>
             </div>
+
+            {/* Returning Student Active Note Strip */}
+            {selectedStudyNote && (
+              <div className="mb-5 p-3.5 sm:p-4 rounded-xl bg-slate-50 dark:bg-gray-900/90 border border-slate-200 dark:border-gray-800 flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-2xs">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-indigo-700 dark:text-indigo-400">
+                      Active Note for Study
+                    </span>
+                    <span className="text-slate-400 dark:text-slate-600 hidden sm:inline">·</span>
+                    <span className="text-xs text-slate-500 dark:text-slate-400">
+                      Click any note above to switch
+                    </span>
+                  </div>
+                  <h3 className="font-semibold text-sm sm:text-base text-slate-900 dark:text-slate-100 truncate mt-0.5">
+                    {selectedStudyNote.title}
+                  </h3>
+                </div>
+
+                <div className="flex items-center gap-2 flex-wrap shrink-0">
+                  {hasSavedExplain && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-white dark:bg-gray-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-gray-700 shadow-2xs">
+                      Explanation ready
+                    </span>
+                  )}
+                  {hasSavedFlashcards && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-white dark:bg-gray-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-gray-700 shadow-2xs">
+                      {savedMaterial?.flashcards?.cards?.length ?? 5} Flashcards
+                    </span>
+                  )}
+                  {hasSavedQuiz && savedQuiz && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-white dark:bg-gray-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-gray-700 shadow-2xs">
+                      Quiz: {savedQuiz.score}/{savedQuiz.total} ({Math.round((savedQuiz.score / savedQuiz.total) * 100)}%)
+                    </span>
+                  )}
+                  {hasSavedQuiz && quizMistakes > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleReviewMistakes}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-100 hover:bg-amber-200 dark:bg-amber-950/60 dark:hover:bg-amber-900/80 text-amber-900 dark:text-amber-200 border border-amber-300/80 dark:border-amber-700 transition-colors shadow-2xs"
+                    >
+                      <BookOpen size={13} aria-hidden="true" />
+                      Review Mistakes ({quizMistakes})
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <AIFeatureCard
                 id="ai-card-explain"
@@ -269,8 +324,8 @@ export function NotesView({
                       w-full px-3 py-2 rounded-lg border text-sm
                       bg-white dark:bg-gray-800
                       text-gray-900 dark:text-white
-                      border-gray-300 dark:border-gray-700
-                      focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent
+                      border-slate-300 dark:border-gray-700
+                      focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent
                     "
                   >
                     {studyOptions.map((n) => (
@@ -316,8 +371,8 @@ export function NotesView({
                       w-full px-3 py-2 rounded-lg border text-sm
                       bg-white dark:bg-gray-800
                       text-gray-900 dark:text-white
-                      border-gray-300 dark:border-gray-700
-                      focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent
+                      border-slate-300 dark:border-gray-700
+                      focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent
                     "
                   >
                     {studyOptions.map((n) => (
@@ -374,8 +429,8 @@ export function NotesView({
                       w-full px-3 py-2 rounded-lg border text-sm
                       bg-white dark:bg-gray-800
                       text-gray-900 dark:text-white
-                      border-gray-300 dark:border-gray-700
-                      focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent
+                      border-slate-300 dark:border-gray-700
+                      focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent
                     "
                   >
                     {studyOptions.map((n) => (

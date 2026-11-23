@@ -62,6 +62,16 @@ export function FlashcardsModal({ note, onClose }: FlashcardsModalProps) {
   const { state, isBusy, regenerate, isFromSaved } = useFlashcards(note, initialSaved);
   const [index, setIndex] = useState(0);
   const [revealed, setRevealed] = useState(false);
+  const [isProlongedWait, setIsProlongedWait] = useState(false);
+
+  useEffect(() => {
+    if (state.status !== 'generating') return;
+    const timer = setTimeout(() => setIsProlongedWait(true), 4000);
+    return () => {
+      clearTimeout(timer);
+      setIsProlongedWait(false);
+    };
+  }, [state.status]);
 
   const titleId = useId();
   const bodyId = useId();
@@ -156,16 +166,17 @@ export function FlashcardsModal({ note, onClose }: FlashcardsModalProps) {
   // aria-disabled (not `disabled`) keeps the button focusable, so keyboard
   // focus is never dropped when the first or last card is reached.
   const navButtonClass = (atLimit: boolean) => `
-    inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg
-    text-gray-700 dark:text-gray-300
-    focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500
-    transition-colors
-    ${atLimit ? 'opacity-40 cursor-not-allowed' : 'hover:bg-gray-100 dark:hover:bg-gray-800'}
+    inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-xl
+    text-slate-700 dark:text-slate-300 min-h-[44px] min-w-[110px]
+    border border-slate-200/80 dark:border-gray-800 bg-white dark:bg-gray-800/80
+    focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500
+    transition-colors shadow-2xs
+    ${atLimit ? 'opacity-35 cursor-not-allowed bg-slate-50 dark:bg-gray-900 border-transparent' : 'hover:bg-slate-100 dark:hover:bg-gray-800'}
   `;
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/50"
+      className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-2xs"
       onMouseDown={handleBackdropMouseDown}
     >
       <div
@@ -178,44 +189,44 @@ export function FlashcardsModal({ note, onClose }: FlashcardsModalProps) {
         tabIndex={-1}
         onKeyDown={handleKeyDown}
         className="
-          w-full max-w-xl max-h-[90vh] flex flex-col rounded-xl border shadow-xl
+          w-full max-w-xl max-h-[90vh] flex flex-col rounded-xl sm:rounded-2xl border shadow-xl
           bg-white dark:bg-gray-900
-          border-gray-200 dark:border-gray-800
+          border-slate-200 dark:border-gray-800
           focus:outline-none
         "
       >
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-gray-100 dark:border-gray-800">
+        <div className="flex items-start justify-between gap-4 px-5 sm:px-6 py-4 sm:py-5 border-b border-slate-100 dark:border-gray-800">
           <div className="flex items-start gap-3 min-w-0">
-            <div className="w-9 h-9 shrink-0 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 flex items-center justify-center">
-              <BookOpen size={18} className="text-blue-500" aria-hidden="true" />
+            <div className="w-10 h-10 shrink-0 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 flex items-center justify-center">
+              <BookOpen size={20} className="text-blue-600 dark:text-blue-400" aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <h2
                 id={titleId}
-                className="font-semibold text-base text-gray-900 dark:text-white leading-snug break-words"
+                className="font-semibold text-base sm:text-lg text-slate-900 dark:text-white leading-snug break-words"
               >
                 {note.title}
               </h2>
-              <div className="flex items-center gap-2 mt-0.5">
-                <p className="text-xs text-gray-500 dark:text-gray-400">
-                  {isFromSaved ? 'Saved flashcards' : 'AI flashcards — hybrid inference'}
-                </p>
+              <div className="flex items-center gap-2 mt-1 flex-wrap">
+                <span className="text-xs text-slate-500 dark:text-slate-400">
+                  {isFromSaved ? 'Saved in this browser' : 'AI Flashcards'}
+                </span>
                 {state.source === 'on-device' && (
-                  <span className="inline-flex items-center gap-1 text-xs font-medium text-violet-600 dark:text-violet-400">
-                    <Cpu size={11} aria-hidden="true" />
-                    {isFromSaved ? 'Saved · On-device (Gemini Nano)' : 'On-device (Gemini Nano)'}
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border border-violet-200/80 dark:border-violet-800 shadow-2xs">
+                    <Cpu size={12} aria-hidden="true" />
+                    {isFromSaved ? 'Saved in browser · On-device (Nano)' : 'On-device (Gemini Nano)'}
                   </span>
                 )}
                 {state.source === 'cloud' && (
-                  <span className="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400">
-                    <Cloud size={11} aria-hidden="true" />
-                    {isFromSaved ? 'Saved · Cloud AI (Gemini)' : 'Cloud AI (Gemini)'}
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800 shadow-2xs">
+                    <Cloud size={12} aria-hidden="true" />
+                    {isFromSaved ? 'Saved in browser · Cloud AI (Gemini)' : 'Cloud AI (Gemini)'}
                   </span>
                 )}
                 {isFromSaved && !state.source && (
-                  <span className="inline-flex items-center gap-1 text-xs font-medium text-gray-500 dark:text-gray-400">
-                    <Check size={11} aria-hidden="true" />
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-50 dark:bg-gray-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-gray-700 shadow-2xs">
+                    <Check size={12} aria-hidden="true" />
                     Saved
                   </span>
                 )}
@@ -226,28 +237,30 @@ export function FlashcardsModal({ note, onClose }: FlashcardsModalProps) {
             type="button"
             onClick={onClose}
             aria-label="Close flashcards"
-            className="p-2 -m-1 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 transition-colors"
+            className="p-2 -m-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-gray-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 transition-colors"
           >
             <X size={18} aria-hidden="true" />
           </button>
         </div>
 
         {/* Body */}
-        <div id={bodyId} className="flex-1 overflow-y-auto px-6 py-5">
+        <div id={bodyId} className="flex-1 overflow-y-auto px-5 sm:px-6 py-5 sm:py-6">
           {(status === 'checking' || status === 'generating') && (
             <div
               role="status"
-              className="flex flex-col items-center gap-2 py-8 text-sm text-gray-600 dark:text-gray-300"
+              className="flex flex-col items-center gap-3 py-12 text-sm text-slate-600 dark:text-slate-300 text-center"
             >
               <div className="flex items-center gap-3">
-                <Loader2 size={18} className="animate-spin text-violet-500" aria-hidden="true" />
-                {status === 'checking'
-                  ? 'Checking on-device AI availability…'
-                  : `Generating ${FLASHCARD_COUNT} flashcards on your device…`}
+                <Loader2 size={20} className="animate-spin text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
+                <span className="font-medium text-slate-800 dark:text-slate-200">
+                  {status === 'checking'
+                    ? 'Checking AI availability…'
+                    : `Generating ${FLASHCARD_COUNT} flashcards…`}
+                </span>
               </div>
-              {status === 'generating' && (
-                <p className="text-xs text-gray-400 dark:text-gray-500">
-                  This can take a little while on-device.
+              {status === 'generating' && isProlongedWait && (
+                <p className="text-xs text-slate-500 dark:text-slate-400 animate-fadeIn">
+                  Still working — this may take a little longer.
                 </p>
               )}
             </div>
@@ -256,12 +269,12 @@ export function FlashcardsModal({ note, onClose }: FlashcardsModalProps) {
           {card && (
             <div>
               {/* Progress */}
-              <div className="flex gap-1.5 mb-4" aria-hidden="true">
+              <div className="flex gap-1.5 mb-5" aria-hidden="true">
                 {Array.from({ length: total }, (_, i) => (
                   <div
                     key={i}
-                    className={`h-1 flex-1 rounded-full transition-colors ${
-                      i <= index ? 'bg-violet-500' : 'bg-gray-200 dark:bg-gray-700'
+                    className={`h-1.5 flex-1 rounded-full transition-colors ${
+                      i <= index ? 'bg-indigo-600 dark:bg-indigo-400' : 'bg-slate-200 dark:bg-gray-800'
                     }`}
                   />
                 ))}
@@ -274,10 +287,10 @@ export function FlashcardsModal({ note, onClose }: FlashcardsModalProps) {
                 }`}
               </div>
 
-              {/* Card (visual only; click is a mouse shortcut for the flip button) */}
+              {/* Card (visual only; click is a mouse/touch shortcut for the flip button) */}
               <div
                 aria-hidden="true"
-                className="relative h-64 sm:h-72"
+                className="relative h-68 sm:h-76 select-none"
                 style={{ perspective: '1200px' }}
               >
                 <div
@@ -288,67 +301,84 @@ export function FlashcardsModal({ note, onClose }: FlashcardsModalProps) {
                     transform: revealed ? 'rotateY(180deg)' : 'rotateY(0deg)',
                   }}
                 >
+                  {/* Front Face: Question */}
                   <div
-                    className={`${FACE_BASE} bg-gray-50 dark:bg-gray-800/60 border-gray-200 dark:border-gray-700`}
+                    className={`${FACE_BASE} bg-gradient-to-b from-white to-slate-50/80 dark:from-gray-900 dark:to-gray-850 border-slate-200 dark:border-gray-700 shadow-sm rounded-2xl flex flex-col justify-between`}
                     style={{ backfaceVisibility: 'hidden' }}
                   >
-                    <div className="m-auto w-full">
-                      <p className="text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500 mb-3">
-                        Question
-                      </p>
-                      <p className="text-lg font-medium leading-snug text-gray-900 dark:text-white break-words whitespace-pre-wrap">
+                    <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 pb-2">
+                      <span>Question</span>
+                      <span className="tabular-nums">Card {index + 1} of {total}</span>
+                    </div>
+
+                    <div className="my-auto px-2">
+                      <p className="text-base sm:text-lg font-medium leading-relaxed text-slate-900 dark:text-slate-100 break-words whitespace-pre-wrap">
                         {card.question}
                       </p>
                     </div>
+
+                    <div className="pt-2 text-center text-[11px] font-medium text-slate-400 dark:text-slate-500 flex items-center justify-center gap-1.5">
+                      <RotateCw size={12} aria-hidden="true" />
+                      <span>Click or press Space to flip</span>
+                    </div>
                   </div>
+
+                  {/* Back Face: Answer */}
                   <div
-                    className={`${FACE_BASE} bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800`}
+                    className={`${FACE_BASE} bg-gradient-to-b from-indigo-50/70 to-blue-50/50 dark:from-indigo-950/40 dark:to-blue-950/30 border-indigo-200 dark:border-indigo-800/80 shadow-sm rounded-2xl flex flex-col justify-between`}
                     style={{ backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' }}
                   >
-                    <div className="m-auto w-full">
-                      <p className="text-xs font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400 mb-3">
-                        Answer
-                      </p>
-                      <p className="text-base leading-relaxed text-gray-900 dark:text-gray-100 break-words whitespace-pre-wrap">
+                    <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-indigo-700 dark:text-indigo-400 pb-2">
+                      <span>Answer</span>
+                      <span className="tabular-nums">Card {index + 1} of {total}</span>
+                    </div>
+
+                    <div className="my-auto px-2">
+                      <p className="text-base sm:text-lg leading-relaxed text-slate-900 dark:text-slate-100 break-words whitespace-pre-wrap font-normal">
                         {card.answer}
                       </p>
+                    </div>
+
+                    <div className="pt-2 text-center text-[11px] font-medium text-indigo-600/70 dark:text-indigo-400/70 flex items-center justify-center gap-1.5">
+                      <RotateCw size={12} aria-hidden="true" />
+                      <span>Click or press Space to flip back</span>
                     </div>
                   </div>
                 </div>
               </div>
 
-              {/* Flip */}
-              <div className="mt-4 flex justify-center">
+              {/* Flip Button */}
+              <div className="mt-5 flex justify-center">
                 <button
                   type="button"
                   onClick={flip}
                   className="
-                    inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg
-                    border border-gray-200 dark:border-gray-700
-                    text-gray-800 dark:text-gray-200
-                    hover:bg-gray-100 dark:hover:bg-gray-800
-                    focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500
-                    transition-colors
+                    inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-xl
+                    border border-slate-200 dark:border-gray-700
+                    text-slate-800 dark:text-slate-200
+                    bg-white hover:bg-slate-50 dark:bg-gray-800 dark:hover:bg-gray-750
+                    focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500
+                    min-h-[44px] transition-colors shadow-2xs
                   "
                 >
-                  <RotateCw size={14} aria-hidden="true" />
+                  <RotateCw size={15} aria-hidden="true" />
                   {revealed ? 'Show question' : 'Show answer'}
                 </button>
               </div>
 
-              {/* Navigation */}
-              <div className="mt-4 flex items-center justify-between">
+              {/* Navigation Bar */}
+              <div className="mt-4 flex items-center justify-between gap-3">
                 <button
                   type="button"
                   onClick={() => goTo(index - 1)}
                   aria-disabled={index === 0}
                   className={navButtonClass(index === 0)}
                 >
-                  <ChevronLeft size={16} aria-hidden="true" />
+                  <ChevronLeft size={18} aria-hidden="true" />
                   Previous
                 </button>
-                <span className="text-sm text-gray-500 dark:text-gray-400" aria-hidden="true">
-                  {index + 1} of {total}
+                <span className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400 tabular-nums text-center" aria-hidden="true">
+                  Card {index + 1} of {total}
                 </span>
                 <button
                   type="button"
@@ -357,30 +387,27 @@ export function FlashcardsModal({ note, onClose }: FlashcardsModalProps) {
                   className={navButtonClass(index === total - 1)}
                 >
                   Next
-                  <ChevronRight size={16} aria-hidden="true" />
+                  <ChevronRight size={18} aria-hidden="true" />
                 </button>
               </div>
 
-              <p className="mt-4 text-xs text-gray-400 dark:text-gray-500">
-                {state.source === 'on-device'
-                  ? "Generated by Chrome's on-device model."
-                  : state.source === 'cloud'
-                    ? 'Your note was sent to cloud AI (Gemini) for generation.'
-                    : 'Generated by AI.'}{' '}
-                It can make mistakes, so check anything important against your note. Tip: use the
-                arrow keys to move between cards.
-              </p>
+              <div className="mt-5 pt-3 border-t border-slate-100 dark:border-gray-800/80 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                <Info size={13} className="shrink-0 text-slate-400" aria-hidden="true" />
+                <p>
+                  Tip: Use ← → keys to move between cards, Space to flip. Check important facts against your source note.
+                </p>
+              </div>
             </div>
           )}
 
           {isUnavailableState && (
             <div
               role="status"
-              className="flex gap-3 p-4 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40"
+              className="flex gap-3 p-4 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40"
             >
               <Info size={18} className="shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
               <div>
-                <p className="text-sm font-medium text-amber-800 dark:text-amber-300">
+                <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">
                   {UNAVAILABLE_COPY[status].heading}
                 </p>
                 <p className="mt-1 text-sm text-amber-700 dark:text-amber-400/90 leading-relaxed">
@@ -393,11 +420,11 @@ export function FlashcardsModal({ note, onClose }: FlashcardsModalProps) {
           {status === 'error' && (
             <div
               role="alert"
-              className="flex gap-3 p-4 rounded-lg border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40"
+              className="flex gap-3 p-4 rounded-xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40"
             >
               <AlertTriangle size={18} className="shrink-0 mt-0.5 text-red-600 dark:text-red-400" aria-hidden="true" />
               <div className="min-w-0">
-                <p className="text-sm font-medium text-red-800 dark:text-red-300">
+                <p className="text-sm font-semibold text-red-800 dark:text-red-300">
                   Couldn't generate flashcards
                 </p>
                 <p className="mt-1 text-sm text-red-700 dark:text-red-400 leading-relaxed break-words">
@@ -409,17 +436,33 @@ export function FlashcardsModal({ note, onClose }: FlashcardsModalProps) {
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-end gap-2 px-6 py-4 border-t border-gray-100 dark:border-gray-800">
+        <div className="flex items-center justify-end gap-2.5 px-5 sm:px-6 py-3.5 sm:py-4 border-t border-slate-100 dark:border-gray-800">
+          {isBusy && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="
+                inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg
+                text-slate-600 dark:text-slate-400
+                hover:bg-slate-100 dark:hover:bg-gray-800
+                focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500
+                transition-colors min-h-[40px]
+              "
+            >
+              Cancel
+            </button>
+          )}
+
           {!isBusy && (
             <button
               type="button"
               onClick={handleRegenerate}
               className="
                 inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg
-                text-gray-700 dark:text-gray-300
-                hover:bg-gray-100 dark:hover:bg-gray-800
-                focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500
-                transition-colors
+                text-slate-700 dark:text-slate-300
+                hover:bg-slate-100 dark:hover:bg-gray-800
+                focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500
+                transition-colors min-h-[40px]
               "
             >
               <RefreshCw size={14} aria-hidden="true" />
@@ -430,10 +473,10 @@ export function FlashcardsModal({ note, onClose }: FlashcardsModalProps) {
             type="button"
             onClick={onClose}
             className="
-              px-4 py-2 text-sm font-medium rounded-lg
-              bg-violet-600 hover:bg-violet-700 text-white
-              focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900
-              transition-colors
+              px-5 py-2 text-sm font-semibold rounded-lg
+              bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs
+              focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-950
+              transition-colors min-h-[40px]
             "
           >
             Close

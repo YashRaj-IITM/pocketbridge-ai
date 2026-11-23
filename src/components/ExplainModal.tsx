@@ -6,7 +6,7 @@
  * Escape closes, Tab is trapped inside, focus moves in on open and returns to
  * the trigger on close.
  */
-import { useEffect, useId, useRef, useMemo } from 'react';
+import { useEffect, useId, useRef, useMemo, useState } from 'react';
 import type { KeyboardEvent, MouseEvent } from 'react';
 import { Brain, X, Loader2, RefreshCw, AlertTriangle, Info, Cpu, Cloud, Check } from 'lucide-react';
 import { useExplainNote } from '../hooks/useExplainNote';
@@ -35,24 +35,82 @@ const UNAVAILABLE_COPY: Record<
 
 function SourceLabel({ source, isSaved }: { source: InferenceSource; isSaved?: boolean }) {
   if (source === 'on-device') return (
-    <span className="inline-flex items-center gap-1 text-xs font-medium text-violet-600 dark:text-violet-400">
-      <Cpu size={11} aria-hidden="true" />
-      {isSaved ? 'Saved · On-device (Gemini Nano)' : 'On-device (Gemini Nano)'}
+    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border border-violet-200/80 dark:border-violet-800 shadow-2xs">
+      <Cpu size={12} aria-hidden="true" />
+      {isSaved ? 'Saved in browser · On-device (Nano)' : 'On-device (Gemini Nano)'}
     </span>
   );
   if (source === 'cloud') return (
-    <span className="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400">
-      <Cloud size={11} aria-hidden="true" />
-      {isSaved ? 'Saved · Cloud AI (Gemini)' : 'Cloud AI (Gemini)'}
+    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800 shadow-2xs">
+      <Cloud size={12} aria-hidden="true" />
+      {isSaved ? 'Saved in browser · Cloud AI (Gemini)' : 'Cloud AI (Gemini)'}
     </span>
   );
   if (isSaved) return (
-    <span className="inline-flex items-center gap-1 text-xs font-medium text-gray-500 dark:text-gray-400">
-      <Check size={11} aria-hidden="true" />
-      Saved explanation
+    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-50 dark:bg-gray-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-gray-700 shadow-2xs">
+      <Check size={12} aria-hidden="true" />
+      Saved in browser
     </span>
   );
   return null;
+}
+
+function renderEditorialExplanation(text: string) {
+  const paragraphs = text.split(/\n\s*\n/);
+  return (
+    <div className="space-y-4 max-w-prose text-slate-800 dark:text-slate-200 text-sm sm:text-base leading-relaxed">
+      {paragraphs.map((p, pIdx) => {
+        const trimmed = p.trim();
+        if (!trimmed) return null;
+
+        if (trimmed.startsWith('### ') || trimmed.startsWith('## ') || trimmed.startsWith('# ')) {
+          const headingText = trimmed.replace(/^#+\s*/, '');
+          return (
+            <h4
+              key={pIdx}
+              className="text-sm sm:text-base font-semibold text-slate-900 dark:text-slate-100 pt-3 border-b border-slate-100 dark:border-gray-800/80 pb-1"
+            >
+              {headingText}
+            </h4>
+          );
+        }
+
+        const lines = trimmed.split('\n');
+        const isBulletList = lines.length > 1 && lines.every((l) => /^\s*[-*•]\s+/.test(l));
+        const isNumberedList = lines.length > 1 && lines.every((l) => /^\s*\d+\.\s+/.test(l));
+
+        if (isBulletList) {
+          return (
+            <ul key={pIdx} className="space-y-1.5 my-2 pl-4 list-disc list-outside marker:text-indigo-500">
+              {lines.map((l, lIdx) => (
+                <li key={lIdx} className="pl-1">
+                  {l.replace(/^\s*[-*•]\s+/, '')}
+                </li>
+              ))}
+            </ul>
+          );
+        }
+
+        if (isNumberedList) {
+          return (
+            <ol key={pIdx} className="space-y-1.5 my-2 pl-4 list-decimal list-outside marker:text-indigo-500 font-normal">
+              {lines.map((l, lIdx) => (
+                <li key={lIdx} className="pl-1">
+                  {l.replace(/^\s*\d+\.\s+/, '')}
+                </li>
+              ))}
+            </ol>
+          );
+        }
+
+        return (
+          <p key={pIdx} className="break-words">
+            {trimmed}
+          </p>
+        );
+      })}
+    </div>
+  );
 }
 
 export function ExplainModal({ note, onClose }: ExplainModalProps) {
@@ -61,6 +119,16 @@ export function ExplainModal({ note, onClose }: ExplainModalProps) {
   }, [note.id]);
 
   const { state, isBusy, regenerate, isFromSaved } = useExplainNote(note, initialSaved);
+  const [isProlongedWait, setIsProlongedWait] = useState(false);
+
+  useEffect(() => {
+    if (state.status !== 'generating') return;
+    const timer = setTimeout(() => setIsProlongedWait(true), 4000);
+    return () => {
+      clearTimeout(timer);
+      setIsProlongedWait(false);
+    };
+  }, [state.status]);
 
   const titleId = useId();
   const bodyId = useId();
@@ -111,7 +179,7 @@ export function ExplainModal({ note, onClose }: ExplainModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/50"
+      className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-2xs"
       onMouseDown={handleBackdropMouseDown}
     >
       <div
@@ -124,29 +192,29 @@ export function ExplainModal({ note, onClose }: ExplainModalProps) {
         tabIndex={-1}
         onKeyDown={handleKeyDown}
         className="
-          w-full max-w-2xl max-h-[85vh] flex flex-col rounded-xl border shadow-xl
+          w-full max-w-2xl max-h-[88vh] flex flex-col rounded-xl sm:rounded-2xl border shadow-xl
           bg-white dark:bg-gray-900
-          border-gray-200 dark:border-gray-800
+          border-slate-200 dark:border-gray-800
           focus:outline-none
         "
       >
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-gray-100 dark:border-gray-800">
+        <div className="flex items-start justify-between gap-4 px-5 sm:px-6 py-4 sm:py-5 border-b border-slate-100 dark:border-gray-800">
           <div className="flex items-start gap-3 min-w-0">
-            <div className="w-9 h-9 shrink-0 rounded-lg bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-800 flex items-center justify-center">
-              <Brain size={18} className="text-violet-500" aria-hidden="true" />
+            <div className="w-10 h-10 shrink-0 rounded-xl bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-800 flex items-center justify-center">
+              <Brain size={20} className="text-violet-600 dark:text-violet-400" aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <h2
                 id={titleId}
-                className="font-semibold text-base text-gray-900 dark:text-white leading-snug break-words"
+                className="font-semibold text-base sm:text-lg text-slate-900 dark:text-white leading-snug break-words"
               >
                 {note.title}
               </h2>
-              <div className="flex items-center gap-2 mt-0.5">
-                <p className="text-xs text-gray-500 dark:text-gray-400">
-                  {isFromSaved ? 'Saved explanation' : 'AI explanation — hybrid inference'}
-                </p>
+              <div className="flex items-center gap-2 mt-1 flex-wrap">
+                <span className="text-xs text-slate-500 dark:text-slate-400">
+                  {isFromSaved ? 'Saved in this browser' : 'AI Explanation'}
+                </span>
                 <SourceLabel source={state.source} isSaved={isFromSaved} />
               </div>
             </div>
@@ -155,31 +223,39 @@ export function ExplainModal({ note, onClose }: ExplainModalProps) {
             type="button"
             onClick={onClose}
             aria-label="Close explanation"
-            className="p-2 -m-1 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 transition-colors"
+            className="p-2 -m-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-gray-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 transition-colors"
           >
             <X size={18} aria-hidden="true" />
           </button>
         </div>
 
         {/* Body */}
-        <div id={bodyId} className="flex-1 overflow-y-auto px-6 py-5">
+        <div id={bodyId} className="flex-1 overflow-y-auto px-5 sm:px-6 py-5 sm:py-6">
           {(status === 'checking' || status === 'generating') && (
-            <div role="status" className="flex items-center gap-3 py-8 justify-center text-sm text-gray-600 dark:text-gray-300">
-              <Loader2 size={18} className="animate-spin text-violet-500" aria-hidden="true" />
-              {status === 'checking'
-                ? 'Checking AI availability…'
-                : 'Generating explanation…'}
+            <div role="status" className="flex flex-col items-center gap-3 py-12 justify-center text-sm text-slate-600 dark:text-slate-300">
+              <div className="flex items-center gap-3">
+                <Loader2 size={20} className="animate-spin text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
+                <span className="font-medium text-slate-800 dark:text-slate-200">
+                  {status === 'checking'
+                    ? 'Checking AI availability…'
+                    : 'Generating explanation…'}
+                </span>
+              </div>
+              {status === 'generating' && isProlongedWait && (
+                <p className="text-xs text-slate-500 dark:text-slate-400 animate-fadeIn text-center">
+                  Still working — this may take a little longer.
+                </p>
+              )}
             </div>
           )}
 
           {status === 'success' && state.explanation !== null && (
             <div role="status">
-              <div className="whitespace-pre-wrap break-words text-sm leading-relaxed text-gray-800 dark:text-gray-200">
-                {state.explanation}
-              </div>
-              <div className="mt-4 flex items-center gap-2 flex-wrap">
-                <SourceLabel source={state.source} />
-                <p className="text-xs text-gray-400 dark:text-gray-500">
+              {renderEditorialExplanation(state.explanation)}
+
+              <div className="mt-6 pt-4 border-t border-slate-100 dark:border-gray-800/80 flex items-center gap-2 flex-wrap text-xs text-slate-500 dark:text-slate-400">
+                <Info size={14} className="shrink-0 text-slate-400 dark:text-slate-500" aria-hidden="true" />
+                <p>
                   AI can make mistakes — check anything important against your note.
                 </p>
               </div>
@@ -189,11 +265,11 @@ export function ExplainModal({ note, onClose }: ExplainModalProps) {
           {isUnavailableState && (
             <div
               role="status"
-              className="flex gap-3 p-4 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40"
+              className="flex gap-3 p-4 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40"
             >
               <Info size={18} className="shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
               <div>
-                <p className="text-sm font-medium text-amber-800 dark:text-amber-300">
+                <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">
                   {UNAVAILABLE_COPY[status].heading}
                 </p>
                 <p className="mt-1 text-sm text-amber-700 dark:text-amber-400/90 leading-relaxed">
@@ -206,11 +282,11 @@ export function ExplainModal({ note, onClose }: ExplainModalProps) {
           {status === 'error' && (
             <div
               role="alert"
-              className="flex gap-3 p-4 rounded-lg border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40"
+              className="flex gap-3 p-4 rounded-xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40"
             >
               <AlertTriangle size={18} className="shrink-0 mt-0.5 text-red-600 dark:text-red-400" aria-hidden="true" />
               <div className="min-w-0">
-                <p className="text-sm font-medium text-red-800 dark:text-red-300">
+                <p className="text-sm font-semibold text-red-800 dark:text-red-300">
                   Couldn't generate an explanation
                 </p>
                 <p className="mt-1 text-sm text-red-700 dark:text-red-400 leading-relaxed break-words">
@@ -222,7 +298,23 @@ export function ExplainModal({ note, onClose }: ExplainModalProps) {
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-end gap-2 px-6 py-4 border-t border-gray-100 dark:border-gray-800">
+        <div className="flex items-center justify-end gap-2.5 px-5 sm:px-6 py-3.5 sm:py-4 border-t border-slate-100 dark:border-gray-800">
+          {isBusy && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="
+                inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg
+                text-slate-600 dark:text-slate-400
+                hover:bg-slate-100 dark:hover:bg-gray-800
+                focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500
+                transition-colors min-h-[40px]
+              "
+            >
+              Cancel
+            </button>
+          )}
+
           {!isBusy && (
             <button
               type="button"
@@ -230,10 +322,10 @@ export function ExplainModal({ note, onClose }: ExplainModalProps) {
               disabled={isBusy}
               className="
                 inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg
-                text-gray-700 dark:text-gray-300
-                hover:bg-gray-100 dark:hover:bg-gray-800
-                focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500
-                transition-colors
+                text-slate-700 dark:text-slate-300
+                hover:bg-slate-100 dark:hover:bg-gray-800
+                focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500
+                transition-colors min-h-[40px]
               "
             >
               <RefreshCw size={14} aria-hidden="true" />
@@ -244,10 +336,10 @@ export function ExplainModal({ note, onClose }: ExplainModalProps) {
             type="button"
             onClick={onClose}
             className="
-              px-4 py-2 text-sm font-medium rounded-lg
-              bg-violet-600 hover:bg-violet-700 text-white
-              focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900
-              transition-colors
+              px-5 py-2 text-sm font-semibold rounded-lg
+              bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs
+              focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900
+              transition-colors min-h-[40px]
             "
           >
             Close

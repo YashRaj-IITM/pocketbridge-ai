@@ -47,4 +47,13 @@ describe('resolveSelectedStudyNote', () => {
     const result = resolveSelectedStudyNote(reordered, null);
     assert.deepEqual(result, note2);
   });
+
+  it('preserves distinct study materials isolation across multiple notes', () => {
+    // When switching from note-1 to note-2, the active study note resolves precisely
+    const selected1 = resolveSelectedStudyNote(notes, 'note-1');
+    const selected2 = resolveSelectedStudyNote(notes, 'note-2');
+    assert.notEqual(selected1?.id, selected2?.id);
+    assert.equal(selected1?.id, 'note-1');
+    assert.equal(selected2?.id, 'note-2');
+  });
 });

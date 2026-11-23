@@ -192,3 +192,51 @@ test('superseded attempt cannot overwrite newer state', async () => {
   await Promise.all([p1, p2]);
   assert.strictEqual(state, 'attempt-2-result', 'Attempt 2 should win and not be overwritten by Attempt 1');
 });
+
+test('cancellation prevents writing to study materials storage or overwriting other notes', async () => {
+  let storageWrites: Array<{ noteId: string; data: unknown }> = [];
+  const mockUpdateStudyMaterial = (noteId: string, data: unknown) => {
+    storageWrites.push({ noteId, data });
+  };
+
+  const controller = new AbortController();
+  const { signal } = controller;
+  let active = true;
+
+  const simulateDelayedAIGeneration = async () => {
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    signal.throwIfAborted();
+    return {
+      status: 'success',
+      explanation: 'Generated text that should NOT be saved because user cancelled',
+      source: 'on-device',
+    };
+  };
+
+  const currentNoteId = 'note-active-123';
+  const otherNoteId = 'note-other-456';
+
+  const inFlightPromise = simulateDelayedAIGeneration()
+    .then((next) => {
+      if (active && !signal.aborted) {
+        mockUpdateStudyMaterial(currentNoteId, next);
+      }
+    })
+    .catch((err) => {
+      if (!active || signal.aborted || isAbortError(err)) return;
+      throw err;
+    });
+
+  // User clicks Cancel in ExplainModal -> onClose() -> active = false & controller.abort()
+  active = false;
+  controller.abort();
+
+  await inFlightPromise;
+
+  assert.strictEqual(storageWrites.length, 0, 'No storage write should occur after cancellation');
+  assert.strictEqual(
+    storageWrites.some((w) => w.noteId === otherNoteId),
+    false,
+    'No other note can be written to or corrupted'
+  );
+});

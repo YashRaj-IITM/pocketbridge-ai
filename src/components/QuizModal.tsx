@@ -58,20 +58,20 @@ const UNAVAILABLE_COPY: Record<
 
 const GHOST_BUTTON = `
   inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium rounded-lg
-  text-gray-700 dark:text-gray-300
-  hover:bg-gray-100 dark:hover:bg-gray-800
-  focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500
-  min-h-[44px] sm:min-h-[38px] transition-colors
+  text-slate-700 dark:text-slate-300
+  hover:bg-slate-100 dark:hover:bg-gray-800
+  focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500
+  min-h-[44px] sm:min-h-[40px] transition-colors
 `;
 
 const PRIMARY_BUTTON = `
-  inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium rounded-lg
-  bg-violet-600 hover:bg-violet-700 text-white
-  disabled:bg-gray-100 dark:disabled:bg-gray-800
-  disabled:text-gray-400 dark:disabled:text-gray-600
+  inline-flex items-center justify-center gap-2 px-4.5 py-2 text-sm font-semibold rounded-lg
+  bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs
+  disabled:bg-slate-100 dark:disabled:bg-gray-800
+  disabled:text-slate-400 dark:disabled:text-gray-600
   disabled:cursor-not-allowed
-  focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900
-  min-h-[44px] sm:min-h-[38px] transition-colors
+  focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900
+  min-h-[44px] sm:min-h-[40px] transition-colors
 `;
 
 const CIRCLE_RADIUS = 38;
@@ -509,24 +509,24 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
                     : viewMode === 'retry_mistakes'
                       ? 'Practicing missed questions'
                       : isFromSaved
-                        ? 'Saved quiz attempt'
+                        ? 'Saved in this browser'
                         : 'AI quiz — hybrid inference'}
                 </p>
                 {state.source === 'on-device' && (
-                  <span className="inline-flex items-center gap-1 text-xs font-medium text-violet-600 dark:text-violet-400">
-                    <Cpu size={11} aria-hidden="true" />
-                    {isFromSaved ? 'Saved · On-device (Gemini Nano)' : 'On-device (Gemini Nano)'}
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border border-violet-200/80 dark:border-violet-800 shadow-2xs">
+                    <Cpu size={12} aria-hidden="true" />
+                    {isFromSaved ? 'Saved in browser · On-device (Nano)' : 'On-device (Gemini Nano)'}
                   </span>
                 )}
                 {state.source === 'cloud' && (
-                  <span className="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400">
-                    <Cloud size={11} aria-hidden="true" />
-                    {isFromSaved ? 'Saved · Cloud AI (Gemini)' : 'Cloud AI (Gemini)'}
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800 shadow-2xs">
+                    <Cloud size={12} aria-hidden="true" />
+                    {isFromSaved ? 'Saved in browser · Cloud AI (Gemini)' : 'Cloud AI (Gemini)'}
                   </span>
                 )}
                 {isFromSaved && !state.source && (
-                  <span className="inline-flex items-center gap-1 text-xs font-medium text-gray-500 dark:text-gray-400">
-                    <Check size={11} aria-hidden="true" />
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-50 dark:bg-gray-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-gray-700 shadow-2xs">
+                    <Check size={12} aria-hidden="true" />
                     Saved
                   </span>
                 )}
