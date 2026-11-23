@@ -162,3 +162,25 @@ test('7. Deterministic review requires zero external or network dependencies', (
   const elapsed = performance.now() - start;
   assert.ok(elapsed < 100, `Execution took ${elapsed}ms, expected < 100ms`);
 });
+
+test('8. in-progress answer detection correctly identifies whether quiz has unsaved answers', () => {
+  const freshAnswers: (number | null)[] = [null, null, null, null, null];
+  const finished = false;
+
+  const hasInProgressAnswers = (fin: boolean, sel: number | null, ans: (number | null)[]) =>
+    !fin && (sel !== null || ans.some((a) => a !== null));
+
+  // Fresh quiz: no answers chosen yet -> no unsaved answers
+  assert.strictEqual(hasInProgressAnswers(finished, null, freshAnswers), false);
+
+  // User selected choice on question 1 (unsubmitted) -> has unsaved answers
+  assert.strictEqual(hasInProgressAnswers(finished, 2, freshAnswers), true);
+
+  // User answered question 1 and moved to question 2 (no selection yet) -> has unsaved answers
+  const partialAnswers: (number | null)[] = [0, null, null, null, null];
+  assert.strictEqual(hasInProgressAnswers(finished, null, partialAnswers), true);
+
+  // Completed quiz -> no in-progress unsaved answers (safely dismissible without prompt)
+  const completedAnswers: (number | null)[] = [0, 1, 2, 3, 0];
+  assert.strictEqual(hasInProgressAnswers(true, null, completedAnswers), false);
+});

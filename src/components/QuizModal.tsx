@@ -57,22 +57,25 @@ const UNAVAILABLE_COPY: Record<
 };
 
 const GHOST_BUTTON = `
-  inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg
+  inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium rounded-lg
   text-gray-700 dark:text-gray-300
   hover:bg-gray-100 dark:hover:bg-gray-800
   focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500
-  transition-colors
+  min-h-[44px] sm:min-h-[38px] transition-colors
 `;
 
 const PRIMARY_BUTTON = `
-  inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg
+  inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium rounded-lg
   bg-violet-600 hover:bg-violet-700 text-white
   disabled:bg-gray-100 dark:disabled:bg-gray-800
   disabled:text-gray-400 dark:disabled:text-gray-600
   disabled:cursor-not-allowed
   focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900
-  transition-colors
+  min-h-[44px] sm:min-h-[38px] transition-colors
 `;
+
+const CIRCLE_RADIUS = 38;
+const CIRCLE_CIRCUMFERENCE = 2 * Math.PI * CIRCLE_RADIUS; // ~238.761
 
 export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalProps) {
   const initialSaved = useMemo(() => {
@@ -103,6 +106,12 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
   const [retryIndex, setRetryIndex] = useState(0);
   const [retrySelected, setRetrySelected] = useState<number | null>(null);
   const [retrySubmitted, setRetrySubmitted] = useState(false);
+
+  // Leave quiz confirmation safeguard
+  const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
+  const confirmTitleId = useId();
+  const confirmDescId = useId();
+  const continueBtnRef = useRef<HTMLButtonElement>(null);
 
   const savedAttemptRef = useRef(Boolean(initialSaved));
 
@@ -263,10 +272,57 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
     return target instanceof HTMLElement && target.isContentEditable;
   }
 
+  const hasInProgressAnswers =
+    !finished && viewMode === 'quiz' && (selected !== null || answers.some((a) => a !== null));
+
+  function handleRequestClose() {
+    if (showLeaveConfirm) {
+      setShowLeaveConfirm(false);
+      return;
+    }
+    if (hasInProgressAnswers) {
+      setShowLeaveConfirm(true);
+      return;
+    }
+    onClose();
+  }
+
+  useEffect(() => {
+    if (showLeaveConfirm) {
+      continueBtnRef.current?.focus();
+    }
+  }, [showLeaveConfirm]);
+
   function handleKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     if (e.key === 'Escape') {
       e.stopPropagation();
-      onClose();
+      if (showLeaveConfirm) {
+        setShowLeaveConfirm(false);
+        return;
+      }
+      handleRequestClose();
+      return;
+    }
+
+    if (showLeaveConfirm) {
+      if (e.key === 'Tab') {
+        const panel = panelRef.current;
+        if (!panel) return;
+        const confirmButtons = Array.from(
+          panel.querySelectorAll<HTMLButtonElement>('[data-leave-confirm-btn]')
+        );
+        const first = confirmButtons[0];
+        const last = confirmButtons[confirmButtons.length - 1];
+        if (!first || !last) return;
+        const active = document.activeElement;
+        if (e.shiftKey && active === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && active === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
       return;
     }
 
@@ -310,7 +366,7 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
   }
 
   function handleBackdropMouseDown(e: MouseEvent<HTMLDivElement>) {
-    if (e.target === e.currentTarget) onClose();
+    if (e.target === e.currentTarget) handleRequestClose();
   }
 
   const isUnavailableState = status === 'unavailable';
@@ -377,14 +433,64 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
         tabIndex={-1}
         onKeyDown={handleKeyDown}
         className="
-          w-full max-w-xl max-h-[90vh] flex flex-col rounded-xl border shadow-xl
+          relative w-full max-w-xl max-h-[90vh] flex flex-col rounded-xl border shadow-xl
           bg-white dark:bg-gray-900
           border-gray-200 dark:border-gray-800
           focus:outline-none
         "
       >
+        {/* Leave Quiz Confirmation Safeguard */}
+        {showLeaveConfirm && (
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby={confirmTitleId}
+            aria-describedby={confirmDescId}
+            className="absolute inset-0 z-30 flex items-center justify-center p-6 bg-white/95 dark:bg-gray-900/95 backdrop-blur-xs rounded-xl"
+          >
+            <div className="max-w-sm w-full text-center space-y-4">
+              <div className="w-12 h-12 mx-auto rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 flex items-center justify-center text-amber-600 dark:text-amber-400">
+                <AlertTriangle size={24} aria-hidden="true" />
+              </div>
+              <div>
+                <h3
+                  id={confirmTitleId}
+                  className="text-base font-semibold text-gray-900 dark:text-white"
+                >
+                  Leave this quiz?
+                </h3>
+                <p
+                  id={confirmDescId}
+                  className="mt-1.5 text-xs text-gray-500 dark:text-gray-400 leading-relaxed"
+                >
+                  Your current answers haven&apos;t been saved. You can continue or leave without saving this attempt.
+                </p>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                <button
+                  type="button"
+                  ref={continueBtnRef}
+                  data-leave-confirm-btn
+                  onClick={() => setShowLeaveConfirm(false)}
+                  className="flex-1 inline-flex items-center justify-center px-4 py-2.5 rounded-lg text-sm font-semibold bg-violet-600 hover:bg-violet-700 text-white shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 min-h-[44px] transition-colors"
+                >
+                  Continue Quiz
+                </button>
+                <button
+                  type="button"
+                  data-leave-confirm-btn
+                  onClick={onClose}
+                  className="flex-1 inline-flex items-center justify-center px-4 py-2.5 rounded-lg text-sm font-medium border border-gray-300 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-400 min-h-[44px] transition-colors"
+                >
+                  Leave Quiz
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-gray-100 dark:border-gray-800">
+        <div className="flex items-start justify-between gap-4 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-gray-100 dark:border-gray-800">
           <div className="flex items-start gap-3 min-w-0">
             <div className="w-9 h-9 shrink-0 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center">
               <HelpCircle size={18} className="text-emerald-500" aria-hidden="true" />
@@ -429,7 +535,7 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleRequestClose}
             aria-label="Close quiz"
             className="p-2 -m-1 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 transition-colors"
           >
@@ -438,7 +544,7 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
         </div>
 
         {/* Body */}
-        <div id={bodyId} className="flex-1 overflow-y-auto px-6 py-5">
+        <div id={bodyId} className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 sm:py-5">
           {(status === 'checking' || status === 'generating') && (
             <div
               role="status"
@@ -579,81 +685,189 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
 
           {/* Results View */}
           {hasQuiz && finished && viewMode === 'quiz' && (
-            <div>
-              <div className="text-center py-2">
+            <div className="space-y-6">
+              {/* Score header with circular progress */}
+              <div className="flex flex-col items-center justify-center text-center pt-1 pb-2">
+                <div className="relative inline-flex items-center justify-center mb-3">
+                  <svg
+                    className="w-28 h-28 transform -rotate-90"
+                    viewBox="0 0 100 100"
+                    aria-hidden="true"
+                  >
+                    {/* Background track */}
+                    <circle
+                      cx="50"
+                      cy="50"
+                      r={CIRCLE_RADIUS}
+                      stroke="currentColor"
+                      strokeWidth="6"
+                      fill="transparent"
+                      className="text-gray-100 dark:text-gray-800"
+                    />
+                    {/* Dynamic progress ring */}
+                    <circle
+                      cx="50"
+                      cy="50"
+                      r={CIRCLE_RADIUS}
+                      stroke="currentColor"
+                      strokeWidth="6"
+                      strokeDasharray={CIRCLE_CIRCUMFERENCE}
+                      strokeDashoffset={CIRCLE_CIRCUMFERENCE - (percent / 100) * CIRCLE_CIRCUMFERENCE}
+                      strokeLinecap="round"
+                      fill="transparent"
+                      className={`transition-all duration-700 ease-out motion-reduce:transition-none ${
+                        score === total
+                          ? 'text-emerald-500 dark:text-emerald-400'
+                          : score >= 3
+                            ? 'text-violet-600 dark:text-violet-400'
+                            : 'text-amber-500 dark:text-amber-400'
+                      }`}
+                    />
+                  </svg>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center">
+                    <span className="text-2xl font-bold font-mono tracking-tight text-gray-900 dark:text-white tabular-nums">
+                      {score}/{total}
+                    </span>
+                    <span className="text-xs font-medium text-gray-500 dark:text-gray-400 tabular-nums">
+                      {percent}%
+                    </span>
+                  </div>
+                </div>
+
                 <h3
                   ref={resultsRef}
                   tabIndex={-1}
-                  className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 focus:outline-none"
+                  className="text-lg font-semibold text-gray-900 dark:text-white focus:outline-none"
                 >
-                  Quiz complete
+                  {score === total ? 'Perfect Score!' : `${score} of ${total} Correct`}
                 </h3>
-                <p
-                  role="status"
-                  className="mt-2 text-4xl font-semibold text-gray-900 dark:text-white"
-                >
-                  {score} / {total}
-                </p>
-                <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">{percent}% correct</p>
 
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400 max-w-sm">
+                  {score === total
+                    ? 'Excellent work! You answered all questions correctly.'
+                    : `You missed ${missedQuestions.length} ${
+                        missedQuestions.length === 1 ? 'question' : 'questions'
+                      }. Review your mistakes below to reinforce key concepts.`}
+                </p>
+
+                {/* Compact Question Outcome Indicators */}
+                <div
+                  className="flex items-center justify-center gap-1.5 sm:gap-2 mt-4"
+                  role="group"
+                  aria-label="Question outcomes"
+                >
+                  {questions.map((q, i) => {
+                    const isRight = answers[i] === q.correctIndex;
+                    return (
+                      <div
+                        key={i}
+                        aria-label={`Question ${i + 1}: ${isRight ? 'Correct' : 'Incorrect'}`}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold tabular-nums border transition-colors ${
+                          isRight
+                            ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                            : 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
+                        }`}
+                      >
+                        <span>Q{i + 1}</span>
+                        {isRight ? (
+                          <Check size={11} className="stroke-[2.5]" aria-hidden="true" />
+                        ) : (
+                          <X size={11} className="stroke-[2.5]" aria-hidden="true" />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Review Mistakes prominent action button */}
                 {missedQuestions.length > 0 && (
-                  <div className="mt-4">
+                  <div className="mt-4 w-full sm:w-auto">
                     <button
                       type="button"
                       onClick={() => setViewMode('review')}
-                      className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium bg-amber-500 hover:bg-amber-600 text-white transition-colors shadow-sm"
+                      className="
+                        inline-flex items-center justify-center gap-2 w-full sm:w-auto
+                        px-5 py-2.5 rounded-lg text-sm font-semibold
+                        bg-violet-600 hover:bg-violet-700 text-white shadow-sm
+                        focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900
+                        transition-colors min-h-[44px]
+                      "
                     >
                       <BookOpen size={16} aria-hidden="true" />
-                      Review Missed Questions ({missedQuestions.length})
+                      Review My Mistakes ({missedQuestions.length})
                     </button>
                   </div>
                 )}
               </div>
 
-              <ol className="mt-5 space-y-2">
-                {questions.map((q, i) => {
-                  const right = answers[i] === q.correctIndex;
-                  return (
-                    <li
-                      key={i}
-                      className="flex items-start gap-3 p-3 rounded-lg border border-gray-200 dark:border-gray-700 text-sm"
-                    >
-                      <span
-                        aria-hidden="true"
-                        className={`shrink-0 w-5 h-5 mt-0.5 rounded-full flex items-center justify-center ${
-                          right
-                            ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400'
-                            : 'bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400'
-                        }`}
+              {/* Detailed Breakdown List */}
+              <div className="space-y-2 pt-1">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500 px-1">
+                  Question Breakdown
+                </h4>
+                <ol className="space-y-2.5">
+                  {questions.map((q, i) => {
+                    const right = answers[i] === q.correctIndex;
+                    const studentPickIndex = answers[i];
+                    return (
+                      <li
+                        key={i}
+                        className="flex items-start gap-3 p-3.5 rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-800/40 text-sm shadow-2xs"
                       >
-                        {right ? <Check size={12} /> : <X size={12} />}
-                      </span>
-                      <div className="min-w-0">
-                        <p className="text-gray-900 dark:text-white break-words">
-                          <span className="sr-only">{right ? 'Correct. ' : 'Incorrect. '}</span>
-                          {i + 1}. {q.question}
-                        </p>
-                        {!right && (
-                          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400 break-words">
-                            Correct answer: {q.options[q.correctIndex]}
+                        <span
+                          aria-hidden="true"
+                          className={`shrink-0 w-5 h-5 mt-0.5 rounded-full flex items-center justify-center font-bold text-xs ${
+                            right
+                              ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400'
+                              : 'bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400'
+                          }`}
+                        >
+                          {right ? <Check size={12} className="stroke-[2.5]" /> : <X size={12} className="stroke-[2.5]" />}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="font-medium text-gray-900 dark:text-white break-words">
+                            <span className="sr-only">{right ? 'Correct. ' : 'Incorrect. '}</span>
+                            {i + 1}. {q.question}
                           </p>
-                        )}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
+                          {!right && (
+                            <div className="mt-1.5 space-y-1 text-xs">
+                              <p className="text-rose-600 dark:text-rose-400 break-words">
+                                <span className="font-medium">Your answer:</span>{' '}
+                                {studentPickIndex !== null && studentPickIndex !== undefined
+                                  ? `${LETTERS[studentPickIndex]}. ${q.options[studentPickIndex]}`
+                                  : 'No answer submitted'}
+                              </p>
+                              <p className="text-emerald-700 dark:text-emerald-400 break-words">
+                                <span className="font-medium">Correct answer:</span>{' '}
+                                {LETTERS[q.correctIndex]}. {q.options[q.correctIndex]}
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+
+              {/* Source-note disclaimer */}
+              <div className="p-3 rounded-lg border border-gray-100 dark:border-gray-800/80 bg-gray-50/70 dark:bg-gray-800/40 text-xs text-gray-500 dark:text-gray-400 flex items-start gap-2">
+                <Info size={14} className="shrink-0 mt-0.5 text-gray-400 dark:text-gray-500" aria-hidden="true" />
+                <p className="leading-relaxed">
+                  AI-generated questions and answers can contain mistakes. Check your source note if something looks incorrect.
+                </p>
+              </div>
             </div>
           )}
 
           {/* Missed Questions Review List View */}
           {hasQuiz && viewMode === 'review' && (
-            <div>
-              <div className="flex items-center justify-between pb-3 mb-4 border-b border-gray-100 dark:border-gray-800">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-gray-800">
                 <button
                   type="button"
                   onClick={() => setViewMode('quiz')}
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors min-h-[36px]"
                 >
                   <ArrowLeft size={14} /> Back to results
                 </button>
@@ -675,33 +889,39 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
                   {missedQuestions.map((m) => (
                     <div
                       key={m.questionIndex}
-                      className="p-4 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-800/40"
+                      className="p-4 sm:p-5 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-2xs space-y-3"
                     >
-                      <p className="text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1">
-                        Question {m.questionIndex + 1}
-                      </p>
-                      <h4 className="text-sm font-medium text-gray-900 dark:text-white mb-3">
+                      <div className="flex items-center justify-between">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold uppercase tracking-wider bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400">
+                          Question {m.questionIndex + 1} of {total}
+                        </span>
+                      </div>
+
+                      <h4 className="text-sm sm:text-base font-medium text-gray-900 dark:text-white leading-snug break-words">
                         {m.question}
                       </h4>
 
-                      <div className="space-y-2 text-xs">
-                        <div className="flex items-start gap-2 p-2.5 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 text-red-800 dark:text-red-300">
-                          <X size={14} className="shrink-0 mt-0.5 text-red-500" />
-                          <div>
-                            <span className="font-semibold block text-red-700 dark:text-red-400">
-                              Your answer:
+                      {/* Distinct Answer Comparison Cards */}
+                      <div className="space-y-2 pt-1 text-xs sm:text-sm">
+                        {/* Student Pick */}
+                        <div className="flex items-start gap-2.5 p-3 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50/80 dark:bg-rose-950/30 text-rose-900 dark:text-rose-200">
+                          <X size={15} className="shrink-0 mt-0.5 text-rose-600 dark:text-rose-400 stroke-[2.5]" />
+                          <div className="min-w-0">
+                            <span className="block text-xs font-semibold uppercase tracking-wider text-rose-700 dark:text-rose-400 mb-0.5">
+                              Your answer
                             </span>
-                            <span className="break-words">
+                            <span className="break-words font-medium">
                               {m.studentAnswer ?? 'No answer submitted'}
                             </span>
                           </div>
                         </div>
 
-                        <div className="flex items-start gap-2 p-2.5 rounded-lg border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300">
-                          <Check size={14} className="shrink-0 mt-0.5 text-emerald-500" />
-                          <div>
-                            <span className="font-semibold block text-emerald-700 dark:text-emerald-400">
-                              Correct answer:
+                        {/* Correct Answer */}
+                        <div className="flex items-start gap-2.5 p-3 rounded-lg border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/80 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-200">
+                          <Check size={15} className="shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400 stroke-[2.5]" />
+                          <div className="min-w-0">
+                            <span className="block text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 mb-0.5">
+                              Correct answer
                             </span>
                             <span className="break-words font-medium">
                               {LETTERS[m.correctIndex]}. {m.correctAnswer}
@@ -721,10 +941,24 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
                         setRetrySelected(null);
                         setRetrySubmitted(false);
                       }}
-                      className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium bg-violet-600 hover:bg-violet-700 text-white shadow-sm transition-colors"
+                      className="
+                        inline-flex items-center justify-center gap-2 w-full sm:w-auto
+                        px-5 py-2.5 rounded-lg text-sm font-semibold
+                        bg-violet-600 hover:bg-violet-700 text-white shadow-sm
+                        focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900
+                        transition-colors min-h-[44px]
+                      "
                     >
                       <RotateCcw size={15} /> Practice Missed Questions
                     </button>
+                  </div>
+
+                  {/* Calm academic disclaimer */}
+                  <div className="mt-4 p-3 rounded-lg border border-gray-100 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-800/40 text-xs text-gray-500 dark:text-gray-400 flex items-start gap-2">
+                    <Info size={14} className="shrink-0 mt-0.5 text-gray-400 dark:text-gray-500" aria-hidden="true" />
+                    <p className="leading-relaxed">
+                      AI-generated questions and answers can contain mistakes. Check your source note if something looks incorrect.
+                    </p>
                   </div>
                 </div>
               )}
@@ -857,7 +1091,7 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
         </div>
 
         {/* Footer */}
-        <div className="flex flex-wrap items-center justify-end gap-2 px-6 py-4 border-t border-gray-100 dark:border-gray-800">
+        <div className="flex flex-wrap items-center justify-end gap-2 px-4 sm:px-6 py-3 sm:py-4 border-t border-gray-100 dark:border-gray-800">
           {!isBusy && viewMode === 'quiz' && (
             <button type="button" onClick={handleRegenerate} className={GHOST_BUTTON}>
               <RefreshCw size={14} aria-hidden="true" />
@@ -900,7 +1134,7 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
 
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleRequestClose}
             className={hasQuiz && viewMode === 'quiz' && !finished ? GHOST_BUTTON : GHOST_BUTTON}
           >
             Close

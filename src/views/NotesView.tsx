@@ -227,10 +227,15 @@ export function NotesView({
         {/* AI features section */}
         {displayNotes.length > 0 && (
           <section aria-labelledby="ai-heading" className="pt-4 border-t border-gray-100 dark:border-gray-800">
-            <div className="flex items-center gap-2 mb-4">
-              <h2 id="ai-heading" className="text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">
-                AI Learning Tools
-              </h2>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-4">
+              <div>
+                <h2 id="ai-heading" className="text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">
+                  AI Learning Tools
+                </h2>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                  Generated materials save locally in your browser for instant review without new AI requests.
+                </p>
+              </div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <AIFeatureCard
@@ -241,6 +246,7 @@ export function NotesView({
                 detail="Pick a note and get a clear explanation. Uses on-device AI when available; otherwise, your note is sent to cloud AI for generation."
                 inferenceSource={explainSource}
                 isSaved={hasSavedExplain}
+                savedStatusText={hasSavedExplain ? 'Saved explanation · Instant local review' : undefined}
                 action={{
                   label: hasSavedExplain ? 'View explanation' : 'Explain note',
                   onClick: handleExplain,
@@ -283,6 +289,11 @@ export function NotesView({
                 detail="Pick a note and get five study flashcards. Uses on-device AI when available; otherwise, your note is sent to cloud AI for generation."
                 inferenceSource={flashcardsSource}
                 isSaved={hasSavedFlashcards}
+                savedStatusText={
+                  hasSavedFlashcards
+                    ? `${savedMaterial?.flashcards?.cards?.length ?? 5} study cards saved · Instant local review`
+                    : undefined
+                }
                 action={{
                   label: hasSavedFlashcards ? 'Review flashcards' : 'Create flashcards',
                   onClick: handleFlashcards,
@@ -327,7 +338,9 @@ export function NotesView({
                 isSaved={hasSavedQuiz}
                 savedStatusText={
                   hasSavedQuiz && savedQuiz
-                    ? `Last score: ${savedQuiz.score}/${savedQuiz.total} (${Math.round((savedQuiz.score / savedQuiz.total) * 100)}%)`
+                    ? `Last score: ${savedQuiz.score}/${savedQuiz.total} (${Math.round((savedQuiz.score / savedQuiz.total) * 100)}%) · ${
+                        quizMistakes === 0 ? '0 mistakes' : `${quizMistakes} missed`
+                      }`
                     : undefined
                 }
                 secondaryAction={

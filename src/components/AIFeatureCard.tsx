@@ -54,32 +54,32 @@ const ICONS = {
 function InferenceBadge({ source, isSaved }: { source: InferenceSource; isSaved?: boolean }) {
   if (source === 'on-device') {
     return (
-      <span className="absolute top-3 right-3 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800">
-        <Cpu size={10} aria-hidden="true" />
+      <span className="absolute top-3 right-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-violet-50 dark:bg-violet-950/50 text-violet-700 dark:text-violet-300 border border-violet-200/80 dark:border-violet-800">
+        <Cpu size={11} aria-hidden="true" />
         {isSaved ? 'Saved · On-device' : 'On-device'}
       </span>
     );
   }
   if (source === 'cloud') {
     return (
-      <span className="absolute top-3 right-3 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
-        <Cloud size={10} aria-hidden="true" />
+      <span className="absolute top-3 right-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800">
+        <Cloud size={11} aria-hidden="true" />
         {isSaved ? 'Saved · Cloud AI' : 'Cloud AI'}
       </span>
     );
   }
   if (isSaved) {
     return (
-      <span className="absolute top-3 right-3 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800">
-        <Sparkles size={10} aria-hidden="true" />
+      <span className="absolute top-3 right-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-violet-50 dark:bg-violet-950/50 text-violet-700 dark:text-violet-300 border border-violet-200/80 dark:border-violet-800">
+        <Sparkles size={11} aria-hidden="true" />
         Saved
       </span>
     );
   }
   // null = idle or still checking which path will run
   return (
-    <span className="absolute top-3 right-3 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-gray-50 dark:bg-gray-800 text-gray-500 dark:text-gray-400 border border-gray-200 dark:border-gray-700">
-      <Sparkles size={10} aria-hidden="true" />
+    <span className="absolute top-3 right-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-gray-50 dark:bg-gray-800 text-gray-500 dark:text-gray-400 border border-gray-200 dark:border-gray-700">
+      <Sparkles size={11} aria-hidden="true" />
       Hybrid AI
     </span>
   );
@@ -128,7 +128,7 @@ export function AIFeatureCard({
         {children}
 
         {savedStatusText && (
-          <div className="text-xs font-medium text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded-md px-2.5 py-1.5 flex items-center justify-between">
+          <div className="text-xs font-medium text-emerald-800 dark:text-emerald-300 bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-lg px-3 py-2 flex items-center justify-between tabular-nums">
             <span>{savedStatusText}</span>
           </div>
         )}
@@ -142,16 +142,16 @@ export function AIFeatureCard({
               title={secondaryAction.disabled ? secondaryAction.disabledReason : undefined}
               className="
                 w-full flex items-center justify-center gap-2
-                px-3 py-2 rounded-lg text-sm font-medium
+                px-3 py-2.5 rounded-lg text-sm font-semibold
                 border border-amber-300 dark:border-amber-700
                 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-900/60
-                text-amber-800 dark:text-amber-300
+                text-amber-900 dark:text-amber-200
                 disabled:opacity-50 disabled:cursor-not-allowed
                 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500
-                transition-colors
+                min-h-[44px] transition-colors
               "
             >
-              <BookOpen size={13} aria-hidden="true" />
+              <BookOpen size={14} aria-hidden="true" />
               {secondaryAction.label}
             </button>
           )}
@@ -163,16 +163,16 @@ export function AIFeatureCard({
             title={action.disabled ? action.disabledReason : undefined}
             className="
               w-full flex items-center justify-center gap-2
-              px-3 py-2 rounded-lg text-sm font-medium
+              px-3 py-2.5 rounded-lg text-sm font-semibold
               bg-violet-600 hover:bg-violet-700 text-white
               disabled:bg-gray-100 dark:disabled:bg-gray-800
               disabled:text-gray-400 dark:disabled:text-gray-600
               disabled:cursor-not-allowed
               focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900
-              transition-colors
+              min-h-[44px] transition-colors
             "
           >
-            <Sparkles size={13} aria-hidden="true" />
+            <Sparkles size={14} aria-hidden="true" />
             {action.label}
           </button>
         </div>

@@ -64,11 +64,12 @@ PocketBridge AI routes all AI generation through a single integration point usin
 
 ## Offline Capabilities: What Works Offline
 
-To be transparent about offline capabilities, PocketBridge AI distinguishes three distinct operational tiers:
+To be transparent about offline capabilities, PocketBridge AI distinguishes operational tiers:
 
-1. **Local Data Persistence (100% Offline):** Notes, subjects, and tags are stored locally in the browser via `localStorage`. Creating, editing, organizing, and deleting notes works completely offline without any internet connection.
-2. **Offline AI Inference (Conditional):** If the application is already loaded in Chrome desktop, and Gemini Nano has been pre-warmed/downloaded, AI features (Explain, Flashcards, Quiz) execute locally on your device without sending data over the network. If Gemini Nano is not available, cloud fallback requires internet access.
-3. **Application Loading:** As a standard client-side web application, initially navigating to the hosted URL or performing a hard browser refresh requires network connectivity to download the static HTML/JS/CSS bundle.
+1. **Local Data & Study Material Persistence (100% Offline):** Saved notes and generated materials (explanations, flashcards, completed quiz attempts) are stored locally in this browser via `localStorage`. Creating, editing, organizing, and deleting notes works completely offline, and already-loaded saved content can be reviewed without new AI inference.
+2. **Offline AI Generation (Conditional):** Generating new study materials offline requires a compatible, provisioned on-device model (Chrome's Gemini Nano via the Prompt API). When on-device AI is available, generation runs locally without sending data over the network.
+3. **Cloud Fallback Authorization:** When on-device AI is absent or unsupported, cloud inference requires active network connectivity and valid Firebase authorization (App Check / reCAPTCHA Enterprise).
+4. **Application Loading:** Opening the web application from scratch or performing a hard refresh while offline is not guaranteed without a pre-cached service worker, as the browser must initially fetch the static web bundle.
 
 ---
 
