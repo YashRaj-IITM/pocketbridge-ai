@@ -10,12 +10,9 @@
  * Flow: choose an answer -> Submit answer (locks the question and shows
  * feedback) -> Next question -> ... -> results with Restart Quiz.
  *
- * Keyboard: the answers are native radio buttons (arrow keys move between
- * them). Keys 1-4 also choose an answer. Enter on the dialog or on a chosen
- * answer submits / moves on. Typing in text fields is never intercepted
- * (there are none today; the guard keeps it that way).
+ * Includes deterministic mistake review and practice modes with zero AI generation calls.
  */
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, useMemo } from 'react';
 import type { KeyboardEvent, MouseEvent } from 'react';
 import {
   HelpCircle,
@@ -28,14 +25,19 @@ import {
   Info,
   Cpu,
   Cloud,
+  BookOpen,
+  ArrowLeft,
 } from 'lucide-react';
 import { useQuiz, QUIZ_QUESTION_COUNT } from '../hooks/useQuiz';
 import type { QuizStatus } from '../hooks/useQuiz';
-import type { Note } from '../types';
+import type { Note, SavedProvenance } from '../types';
+import { getStudyMaterialForNote, updateStudyMaterialForNote } from '../lib/storage';
+import { extractMissedQuestions, computeQuizScore } from '../lib/quizReview';
 
 type QuizModalProps = {
   note: Note;
   onClose: () => void;
+  initialMode?: 'normal' | 'review';
 };
 
 const FOCUSABLE =
@@ -72,17 +74,37 @@ const PRIMARY_BUTTON = `
   transition-colors
 `;
 
-export function QuizModal({ note, onClose }: QuizModalProps) {
-  const { state, isBusy, regenerate } = useQuiz(note);
+export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalProps) {
+  const initialSaved = useMemo(() => {
+    return getStudyMaterialForNote(note.id)?.quiz ?? null;
+  }, [note.id]);
+
+  const { state, isBusy, regenerate, isFromSaved } = useQuiz(note, initialSaved);
 
   const [index, setIndex] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
   const [submitted, setSubmitted] = useState(false);
+
   /** The submitted choice for each question (null = not answered yet). */
-  const [answers, setAnswers] = useState<(number | null)[]>(() =>
-    Array<number | null>(QUIZ_QUESTION_COUNT).fill(null),
-  );
-  const [finished, setFinished] = useState(false);
+  const [answers, setAnswers] = useState<(number | null)[]>(() => {
+    if (initialSaved?.answers && initialSaved.answers.length === QUIZ_QUESTION_COUNT) {
+      return [...initialSaved.answers];
+    }
+    return Array<number | null>(QUIZ_QUESTION_COUNT).fill(null);
+  });
+
+  const [finished, setFinished] = useState(() => Boolean(initialSaved));
+  const [viewMode, setViewMode] = useState<'quiz' | 'review' | 'retry_mistakes'>(() => {
+    if (initialMode === 'review' && initialSaved) return 'review';
+    return 'quiz';
+  });
+
+  // Local retry state (in-memory only, never mutates original attempt)
+  const [retryIndex, setRetryIndex] = useState(0);
+  const [retrySelected, setRetrySelected] = useState<number | null>(null);
+  const [retrySubmitted, setRetrySubmitted] = useState(false);
+
+  const savedAttemptRef = useRef(Boolean(initialSaved));
 
   const titleId = useId();
   const bodyId = useId();
@@ -106,25 +128,60 @@ export function QuizModal({ note, onClose }: QuizModalProps) {
   const total = questions?.length ?? 0;
   const hasQuiz = status === 'success' && questions !== null && total > 0;
   const question = hasQuiz ? questions[index] : undefined;
-  const inQuestion = question !== undefined && !finished;
+  const inQuestion = question !== undefined && !finished && viewMode === 'quiz';
 
-  const score = hasQuiz
-    ? questions.reduce((n, q, i) => (answers[i] === q.correctIndex ? n + 1 : n), 0)
-    : 0;
-  const percent = total > 0 ? Math.round((score / total) * 100) : 0;
+  const scoreInfo = useMemo(() => {
+    if (!hasQuiz) return { score: 0, total: 0, percent: 0 };
+    return computeQuizScore(questions, answers);
+  }, [hasQuiz, questions, answers]);
 
-  // New question (or results) on screen: send focus to its heading so screen
-  // readers announce it and keyboard users start at the top.
+  const { score, percent } = scoreInfo;
+
+  const missedQuestions = useMemo(() => {
+    if (!hasQuiz) return [];
+    return extractMissedQuestions(questions, answers);
+  }, [hasQuiz, questions, answers]);
+
+  // Persist completed quiz attempt when user finishes
+  useEffect(() => {
+    if (finished && hasQuiz && note.id && !savedAttemptRef.current) {
+      savedAttemptRef.current = true;
+      const computed = computeQuizScore(questions, answers);
+      const savedSource: SavedProvenance =
+        state.source === 'on-device' ? 'on-device'
+        : state.source === 'cloud' ? 'cloud'
+        : 'unknown';
+
+      updateStudyMaterialForNote(
+        note.id,
+        {
+          quiz: {
+            questions,
+            answers,
+            score: computed.score,
+            total: computed.total,
+            source: savedSource,
+            generatedAt: Date.now(),
+            completedAt: Date.now(),
+            sourceNoteUpdatedAt: note.updatedAt,
+          },
+        },
+        { requireActiveNote: true }
+      );
+    }
+  }, [finished, hasQuiz, note.id, note.updatedAt, questions, answers, state.source]);
+
+  // Focus management
   useEffect(() => {
     if (!hasQuiz) return;
-    if (finished) resultsRef.current?.focus();
+    if (finished && viewMode === 'quiz') resultsRef.current?.focus();
     else questionRef.current?.focus();
-  }, [hasQuiz, index, finished]);
+  }, [hasQuiz, index, finished, viewMode]);
 
-  // After submitting, move focus to the Next / See results button.
+  // After submitting, move focus to primary action button
   useEffect(() => {
-    if (submitted) primaryRef.current?.focus();
-  }, [submitted]);
+    if (submitted || retrySubmitted) primaryRef.current?.focus();
+  }, [submitted, retrySubmitted]);
 
   function resetProgress() {
     setIndex(0);
@@ -132,6 +189,8 @@ export function QuizModal({ note, onClose }: QuizModalProps) {
     setSubmitted(false);
     setAnswers(Array<number | null>(QUIZ_QUESTION_COUNT).fill(null));
     setFinished(false);
+    setViewMode('quiz');
+    savedAttemptRef.current = false;
   }
 
   function choose(i: number) {
@@ -167,11 +226,35 @@ export function QuizModal({ note, onClose }: QuizModalProps) {
 
   function handleRegenerate() {
     if (isBusy) return;
-    // The Regenerate / Try again button unmounts while busy; keep focus (and
-    // therefore Escape and Tab handling) inside the dialog.
     panelRef.current?.focus();
     resetProgress();
     regenerate();
+  }
+
+  // Retry missed question handlers
+  const currentRetry = missedQuestions[retryIndex];
+  const isRetryCorrect =
+    retrySubmitted && currentRetry !== undefined && retrySelected === currentRetry.correctIndex;
+
+  function chooseRetry(i: number) {
+    if (retrySubmitted || !currentRetry) return;
+    setRetrySelected(i);
+  }
+
+  function submitRetry() {
+    if (retrySubmitted || retrySelected === null || !currentRetry) return;
+    setRetrySubmitted(true);
+  }
+
+  function nextRetry() {
+    if (!retrySubmitted) return;
+    if (retryIndex >= missedQuestions.length - 1) {
+      setViewMode('review');
+      return;
+    }
+    setRetryIndex(retryIndex + 1);
+    setRetrySelected(null);
+    setRetrySubmitted(false);
   }
 
   function isTextEntry(target: EventTarget): boolean {
@@ -188,17 +271,14 @@ export function QuizModal({ note, onClose }: QuizModalProps) {
     }
 
     if (inQuestion && !e.altKey && !e.ctrlKey && !e.metaKey && !isTextEntry(e.target)) {
-      // 1-4 choose an answer.
       if (e.key >= '1' && e.key <= '4') {
         const choice = Number(e.key) - 1;
-        if (!submitted && choice < question.options.length) {
+        if (!submitted && question && choice < question.options.length) {
           e.preventDefault();
           choose(choice);
         }
         return;
       }
-      // Enter on the dialog itself or on an answer radio submits / moves on.
-      // (On buttons Enter keeps its normal click behaviour.)
       const onDialog = e.target === e.currentTarget;
       const onRadio = e.target instanceof HTMLInputElement && e.target.type === 'radio';
       if (e.key === 'Enter' && (onDialog || onRadio)) {
@@ -234,10 +314,8 @@ export function QuizModal({ note, onClose }: QuizModalProps) {
   }
 
   const isUnavailableState = status === 'unavailable';
-
   const isCorrect = submitted && question !== undefined && selected === question.correctIndex;
 
-  /** Styling for one answer option. Colour is never the only signal: icons and text back it up. */
   function optionClass(i: number): string {
     const base =
       'flex items-start gap-3 w-full px-4 py-3 rounded-lg border text-left text-sm leading-snug transition-colors focus-within:ring-2 focus-within:ring-violet-500';
@@ -253,6 +331,26 @@ export function QuizModal({ note, onClose }: QuizModalProps) {
       return `${base} cursor-default border-emerald-400 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 text-gray-900 dark:text-white`;
     }
     if (i === selected) {
+      return `${base} cursor-default border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/40 text-gray-900 dark:text-white`;
+    }
+    return `${base} cursor-default border-gray-200 dark:border-gray-800 text-gray-500 dark:text-gray-500 opacity-70`;
+  }
+
+  function retryOptionClass(i: number): string {
+    const base =
+      'flex items-start gap-3 w-full px-4 py-3 rounded-lg border text-left text-sm leading-snug transition-colors focus-within:ring-2 focus-within:ring-violet-500';
+    if (!currentRetry) return base;
+    if (!retrySubmitted) {
+      return `${base} cursor-pointer ${
+        retrySelected === i
+          ? 'border-violet-500 bg-violet-50 dark:bg-violet-950/40 text-gray-900 dark:text-white'
+          : 'border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800'
+      }`;
+    }
+    if (i === currentRetry.correctIndex) {
+      return `${base} cursor-default border-emerald-400 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 text-gray-900 dark:text-white`;
+    }
+    if (i === retrySelected) {
       return `${base} cursor-default border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/40 text-gray-900 dark:text-white`;
     }
     return `${base} cursor-default border-gray-200 dark:border-gray-800 text-gray-500 dark:text-gray-500 opacity-70`;
@@ -300,16 +398,30 @@ export function QuizModal({ note, onClose }: QuizModalProps) {
               </h2>
               <div className="flex items-center gap-2 mt-0.5">
                 <p className="text-xs text-gray-500 dark:text-gray-400">
-                  AI quiz — hybrid inference
+                  {viewMode === 'review'
+                    ? 'Reviewing missed questions'
+                    : viewMode === 'retry_mistakes'
+                      ? 'Practicing missed questions'
+                      : isFromSaved
+                        ? 'Saved quiz attempt'
+                        : 'AI quiz — hybrid inference'}
                 </p>
                 {state.source === 'on-device' && (
                   <span className="inline-flex items-center gap-1 text-xs font-medium text-violet-600 dark:text-violet-400">
-                    <Cpu size={11} aria-hidden="true" /> On-device (Gemini Nano)
+                    <Cpu size={11} aria-hidden="true" />
+                    {isFromSaved ? 'Saved · On-device (Gemini Nano)' : 'On-device (Gemini Nano)'}
                   </span>
                 )}
                 {state.source === 'cloud' && (
                   <span className="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400">
-                    <Cloud size={11} aria-hidden="true" /> Cloud AI (Gemini)
+                    <Cloud size={11} aria-hidden="true" />
+                    {isFromSaved ? 'Saved · Cloud AI (Gemini)' : 'Cloud AI (Gemini)'}
+                  </span>
+                )}
+                {isFromSaved && !state.source && (
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-gray-500 dark:text-gray-400">
+                    <Check size={11} aria-hidden="true" />
+                    Saved
                   </span>
                 )}
               </div>
@@ -346,6 +458,7 @@ export function QuizModal({ note, onClose }: QuizModalProps) {
             </div>
           )}
 
+          {/* Active Question View */}
           {inQuestion && (
             <div>
               {/* Progress */}
@@ -358,13 +471,14 @@ export function QuizModal({ note, onClose }: QuizModalProps) {
                 {Array.from({ length: total }, (_, i) => {
                   const answered = answers[i] !== null && answers[i] !== undefined;
                   const right = answered && questions?.[i]?.correctIndex === answers[i];
-                  const color = answered
-                    ? right
-                      ? 'bg-emerald-500'
-                      : 'bg-red-500'
-                    : i === index
-                      ? 'bg-violet-500'
-                      : 'bg-gray-200 dark:bg-gray-700';
+                  const color =
+                    answered
+                      ? right
+                        ? 'bg-emerald-500'
+                        : 'bg-red-500'
+                      : i === index
+                        ? 'bg-violet-500'
+                        : 'bg-gray-200 dark:bg-gray-700';
                   return <div key={i} className={`h-1 flex-1 rounded-full transition-colors ${color}`} />;
                 })}
               </div>
@@ -425,7 +539,7 @@ export function QuizModal({ note, onClose }: QuizModalProps) {
                 </div>
               </fieldset>
 
-              {/* Feedback (polite live region, always mounted so it is announced) */}
+              {/* Feedback */}
               <div role="status" aria-live="polite" className="mt-4">
                 {submitted && (
                   <div
@@ -463,7 +577,8 @@ export function QuizModal({ note, onClose }: QuizModalProps) {
             </div>
           )}
 
-          {hasQuiz && finished && (
+          {/* Results View */}
+          {hasQuiz && finished && viewMode === 'quiz' && (
             <div>
               <div className="text-center py-2">
                 <h3
@@ -480,6 +595,19 @@ export function QuizModal({ note, onClose }: QuizModalProps) {
                   {score} / {total}
                 </p>
                 <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">{percent}% correct</p>
+
+                {missedQuestions.length > 0 && (
+                  <div className="mt-4">
+                    <button
+                      type="button"
+                      onClick={() => setViewMode('review')}
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium bg-amber-500 hover:bg-amber-600 text-white transition-colors shadow-sm"
+                    >
+                      <BookOpen size={16} aria-hidden="true" />
+                      Review Missed Questions ({missedQuestions.length})
+                    </button>
+                  </div>
+                )}
               </div>
 
               <ol className="mt-5 space-y-2">
@@ -515,6 +643,181 @@ export function QuizModal({ note, onClose }: QuizModalProps) {
                   );
                 })}
               </ol>
+            </div>
+          )}
+
+          {/* Missed Questions Review List View */}
+          {hasQuiz && viewMode === 'review' && (
+            <div>
+              <div className="flex items-center justify-between pb-3 mb-4 border-b border-gray-100 dark:border-gray-800">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('quiz')}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+                >
+                  <ArrowLeft size={14} /> Back to results
+                </button>
+                <span className="text-xs font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                  {missedQuestions.length} missed {missedQuestions.length === 1 ? 'question' : 'questions'}
+                </span>
+              </div>
+
+              {missedQuestions.length === 0 ? (
+                <div className="text-center py-8">
+                  <Check size={32} className="mx-auto text-emerald-500 mb-2" />
+                  <p className="font-semibold text-gray-900 dark:text-white">Perfect score!</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                    You answered all 5 questions correctly. No mistakes to review.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {missedQuestions.map((m) => (
+                    <div
+                      key={m.questionIndex}
+                      className="p-4 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-800/40"
+                    >
+                      <p className="text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1">
+                        Question {m.questionIndex + 1}
+                      </p>
+                      <h4 className="text-sm font-medium text-gray-900 dark:text-white mb-3">
+                        {m.question}
+                      </h4>
+
+                      <div className="space-y-2 text-xs">
+                        <div className="flex items-start gap-2 p-2.5 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 text-red-800 dark:text-red-300">
+                          <X size={14} className="shrink-0 mt-0.5 text-red-500" />
+                          <div>
+                            <span className="font-semibold block text-red-700 dark:text-red-400">
+                              Your answer:
+                            </span>
+                            <span className="break-words">
+                              {m.studentAnswer ?? 'No answer submitted'}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-start gap-2 p-2.5 rounded-lg border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300">
+                          <Check size={14} className="shrink-0 mt-0.5 text-emerald-500" />
+                          <div>
+                            <span className="font-semibold block text-emerald-700 dark:text-emerald-400">
+                              Correct answer:
+                            </span>
+                            <span className="break-words font-medium">
+                              {LETTERS[m.correctIndex]}. {m.correctAnswer}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+
+                  <div className="pt-2 text-center">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setViewMode('retry_mistakes');
+                        setRetryIndex(0);
+                        setRetrySelected(null);
+                        setRetrySubmitted(false);
+                      }}
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium bg-violet-600 hover:bg-violet-700 text-white shadow-sm transition-colors"
+                    >
+                      <RotateCcw size={15} /> Practice Missed Questions
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Practice Missed Questions Mode (Local In-Memory Retry) */}
+          {hasQuiz && viewMode === 'retry_mistakes' && currentRetry && (
+            <div>
+              <div className="flex items-center justify-between mb-3 pb-2 border-b border-gray-100 dark:border-gray-800">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('review')}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+                >
+                  <ArrowLeft size={14} /> Back to review
+                </button>
+                <span className="text-xs font-semibold uppercase tracking-wider text-violet-600 dark:text-violet-400">
+                  Practice {retryIndex + 1} of {missedQuestions.length}
+                </span>
+              </div>
+
+              <fieldset className="min-w-0">
+                <h3 className="text-base font-medium leading-snug text-gray-900 dark:text-white break-words">
+                  {currentRetry.question}
+                </h3>
+
+                <div className="mt-4 space-y-2">
+                  {currentRetry.options.map((option, i) => {
+                    const isRight = retrySubmitted && i === currentRetry.correctIndex;
+                    const isWrong = retrySubmitted && i === retrySelected && i !== currentRetry.correctIndex;
+                    return (
+                      <label key={i} className={retryOptionClass(i)}>
+                        <input
+                          type="radio"
+                          name="retry-group"
+                          value={i}
+                          checked={retrySelected === i}
+                          disabled={retrySubmitted}
+                          onChange={() => chooseRetry(i)}
+                          className="sr-only"
+                        />
+                        <span
+                          aria-hidden="true"
+                          className="shrink-0 w-6 h-6 rounded-full border border-gray-300 dark:border-gray-600 flex items-center justify-center text-xs font-semibold text-gray-500 dark:text-gray-400"
+                        >
+                          {isRight ? (
+                            <Check size={14} className="text-emerald-600 dark:text-emerald-400" />
+                          ) : isWrong ? (
+                            <X size={14} className="text-red-600 dark:text-red-400" />
+                          ) : (
+                            LETTERS[i]
+                          )}
+                        </span>
+                        <span className="min-w-0 break-words whitespace-pre-wrap">
+                          {option}
+                          {isRight && (
+                            <span className="ml-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                              Correct
+                            </span>
+                          )}
+                          {isWrong && (
+                            <span className="ml-2 text-xs font-semibold text-red-700 dark:text-red-400">
+                              Incorrect
+                            </span>
+                          )}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+
+              {/* Feedback for retry */}
+              {retrySubmitted && (
+                <div
+                  className={`mt-4 p-3 rounded-lg border text-sm leading-relaxed ${
+                    isRetryCorrect
+                      ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300'
+                      : 'border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 text-red-800 dark:text-red-300'
+                  }`}
+                >
+                  <p className="font-medium">{isRetryCorrect ? 'Great job! You got it right.' : 'Still incorrect.'}</p>
+                  {!isRetryCorrect && (
+                    <p className="mt-1 break-words">
+                      The correct answer is{' '}
+                      <span className="font-semibold">
+                        {LETTERS[currentRetry.correctIndex]}. {currentRetry.options[currentRetry.correctIndex]}
+                      </span>
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
@@ -555,24 +858,50 @@ export function QuizModal({ note, onClose }: QuizModalProps) {
 
         {/* Footer */}
         <div className="flex flex-wrap items-center justify-end gap-2 px-6 py-4 border-t border-gray-100 dark:border-gray-800">
-          {!isBusy && (
+          {!isBusy && viewMode === 'quiz' && (
             <button type="button" onClick={handleRegenerate} className={GHOST_BUTTON}>
               <RefreshCw size={14} aria-hidden="true" />
               {status === 'success' ? 'New questions' : 'Try again'}
             </button>
           )}
 
-          {hasQuiz && finished && (
+          {hasQuiz && finished && viewMode === 'quiz' && (
             <button type="button" onClick={handleRestart} className={PRIMARY_BUTTON}>
               <RotateCcw size={14} aria-hidden="true" />
-              Restart Quiz
+              Retake Quiz
+            </button>
+          )}
+
+          {viewMode === 'retry_mistakes' && (
+            <button
+              ref={primaryRef}
+              type="button"
+              onClick={retrySubmitted ? nextRetry : submitRetry}
+              disabled={!retrySubmitted && retrySelected === null}
+              className={PRIMARY_BUTTON}
+            >
+              {retrySubmitted
+                ? retryIndex >= missedQuestions.length - 1
+                  ? 'Finish Practice'
+                  : 'Next Question'
+                : 'Check Answer'}
+            </button>
+          )}
+
+          {viewMode === 'review' && (
+            <button
+              type="button"
+              onClick={() => setViewMode('quiz')}
+              className={PRIMARY_BUTTON}
+            >
+              Back to Results
             </button>
           )}
 
           <button
             type="button"
             onClick={onClose}
-            className={hasQuiz ? GHOST_BUTTON : PRIMARY_BUTTON}
+            className={hasQuiz && viewMode === 'quiz' && !finished ? GHOST_BUTTON : GHOST_BUTTON}
           >
             Close
           </button>

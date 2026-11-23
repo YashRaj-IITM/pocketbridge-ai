@@ -19,10 +19,11 @@
  *  - Validates JSON output from both paths before accepting it.
  */
 import { useState, useEffect, useCallback } from 'react';
-import type { Note } from '../types';
+import type { Note, SavedFlashcardDeck, SavedProvenance } from '../types';
 import { generateContent } from '../lib/hybridAI';
 import { isCloudAIAvailable } from '../lib/firebase';
 import { isAbortError } from '../lib/abortUtils';
+import { updateStudyMaterialForNote } from '../lib/storage';
 import type { InferenceSource } from './useExplainNote';
 import {
   FLASHCARD_COUNT,
@@ -233,12 +234,35 @@ async function generateFlashcards(
   }
 }
 
-export function useFlashcards(note: FlashcardsInput) {
-  const { title, content } = note;
-  const [state, setState] = useState<FlashcardsState>(CHECKING);
+export function useFlashcards(
+  note: FlashcardsInput & { id?: string; updatedAt?: number },
+  initialSaved?: SavedFlashcardDeck | null,
+) {
+  const { title, content, id: noteId, updatedAt: noteUpdatedAt } = note;
+  const [state, setState] = useState<FlashcardsState>(() => {
+    if (initialSaved) {
+      const src: InferenceSource =
+        initialSaved.source === 'on-device' ? 'on-device'
+        : initialSaved.source === 'cloud' ? 'cloud'
+        : null;
+      return {
+        status: 'success',
+        cards: initialSaved.cards,
+        errorMessage: null,
+        source: src,
+        errorCategory: null,
+      };
+    }
+    return CHECKING;
+  });
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    // Zero AI calls when displaying saved flashcards without user regenerate gesture
+    if (attempt === 0 && initialSaved) {
+      return;
+    }
+
     let active = true;
     const controller = new AbortController();
     const { signal } = controller;
@@ -247,7 +271,27 @@ export function useFlashcards(note: FlashcardsInput) {
       if (active && !signal.aborted) setState(GENERATING);
     })
       .then((next) => {
-        if (active && !signal.aborted) setState(next);
+        if (active && !signal.aborted) {
+          setState(next);
+          if (next.status === 'success' && next.cards && noteId) {
+            const savedSource: SavedProvenance =
+              next.source === 'on-device' ? 'on-device'
+              : next.source === 'cloud' ? 'cloud'
+              : 'unknown';
+            updateStudyMaterialForNote(
+              noteId,
+              {
+                flashcards: {
+                  cards: next.cards,
+                  source: savedSource,
+                  generatedAt: Date.now(),
+                  sourceNoteUpdatedAt: noteUpdatedAt ?? Date.now(),
+                },
+              },
+              { requireActiveNote: true }
+            );
+          }
+        }
       })
       .catch((err: unknown) => {
         if (!active || signal.aborted || isAbortError(err)) return;
@@ -264,7 +308,7 @@ export function useFlashcards(note: FlashcardsInput) {
       active = false;
       controller.abort();
     };
-  }, [title, content, attempt]);
+  }, [title, content, attempt, initialSaved, noteId, noteUpdatedAt]);
 
   const isBusy = state.status === 'checking' || state.status === 'generating';
   const regenerate = useCallback(() => {
@@ -273,5 +317,7 @@ export function useFlashcards(note: FlashcardsInput) {
     setAttempt((n) => n + 1);
   }, [isBusy]);
 
-  return { state, isBusy, regenerate };
+  const isFromSaved = attempt === 0 && Boolean(initialSaved) && state.status === 'success';
+
+  return { state, isBusy, regenerate, isFromSaved };
 }

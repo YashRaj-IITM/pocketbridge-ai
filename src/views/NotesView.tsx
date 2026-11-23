@@ -11,6 +11,7 @@ import { ExplainModal } from '../components/ExplainModal';
 import { FlashcardsModal } from '../components/FlashcardsModal';
 import { QuizModal } from '../components/QuizModal';
 import { resolveSelectedStudyNote } from '../lib/noteSelection';
+import { getStudyMaterialForNote } from '../lib/storage';
 import type { Note, Subject } from '../types';
 
 type NotesViewProps = {
@@ -41,6 +42,7 @@ export function NotesView({
   const [explainingNote, setExplainingNote] = useState<Note | null>(null);
   const [flashcardsNote, setFlashcardsNote] = useState<Note | null>(null);
   const [quizNote, setQuizNote] = useState<Note | null>(null);
+  const [quizInitialMode, setQuizInitialMode] = useState<'normal' | 'review'>('normal');
 
   const displayNotes = filterSubjectId
     ? notes.filter((n) => n.subjectId === filterSubjectId)
@@ -55,6 +57,28 @@ export function NotesView({
   // falls back to the first visible note.
   const studyOptions = [...pinned, ...unpinned];
   const selectedStudyNote = resolveSelectedStudyNote(studyOptions, selectedStudyNoteId);
+
+  // Read saved study material for the selected note
+  const savedMaterial = selectedStudyNote ? getStudyMaterialForNote(selectedStudyNote.id) : null;
+  const hasSavedExplain = Boolean(savedMaterial?.explanation);
+  const explainSource =
+    savedMaterial?.explanation?.source === 'on-device' ? 'on-device'
+    : savedMaterial?.explanation?.source === 'cloud' ? 'cloud'
+    : null;
+
+  const hasSavedFlashcards = Boolean(savedMaterial?.flashcards);
+  const flashcardsSource =
+    savedMaterial?.flashcards?.source === 'on-device' ? 'on-device'
+    : savedMaterial?.flashcards?.source === 'cloud' ? 'cloud'
+    : null;
+
+  const savedQuiz = savedMaterial?.quiz;
+  const hasSavedQuiz = Boolean(savedQuiz);
+  const quizSource =
+    savedQuiz?.source === 'on-device' ? 'on-device'
+    : savedQuiz?.source === 'cloud' ? 'cloud'
+    : null;
+  const quizMistakes = savedQuiz ? savedQuiz.total - savedQuiz.score : 0;
 
   const explainTarget = selectedStudyNote;
   const flashcardsTarget = selectedStudyNote;
@@ -78,6 +102,13 @@ export function NotesView({
 
   function handleQuiz() {
     if (!quizTarget || quizNote) return;
+    setQuizInitialMode('normal');
+    setQuizNote(quizTarget);
+  }
+
+  function handleReviewMistakes() {
+    if (!quizTarget || quizNote) return;
+    setQuizInitialMode('review');
     setQuizNote(quizTarget);
   }
 
@@ -208,8 +239,10 @@ export function NotesView({
                 title="Explain"
                 description="Deep concept breakdowns"
                 detail="Pick a note and get a clear explanation. Uses on-device AI when available; otherwise, your note is sent to cloud AI for generation."
+                inferenceSource={explainSource}
+                isSaved={hasSavedExplain}
                 action={{
-                  label: 'Explain note',
+                  label: hasSavedExplain ? 'View explanation' : 'Explain note',
                   onClick: handleExplain,
                   disabled: !explainTarget || explainingNote !== null,
                   disabledReason: 'Choose a note to explain',
@@ -248,8 +281,10 @@ export function NotesView({
                 title="Flashcards"
                 description="Auto-generated review cards"
                 detail="Pick a note and get five study flashcards. Uses on-device AI when available; otherwise, your note is sent to cloud AI for generation."
+                inferenceSource={flashcardsSource}
+                isSaved={hasSavedFlashcards}
                 action={{
-                  label: 'Create flashcards',
+                  label: hasSavedFlashcards ? 'Review flashcards' : 'Create flashcards',
                   onClick: handleFlashcards,
                   disabled: !flashcardsTarget || flashcardsNote !== null,
                   disabledReason: 'Choose a note to turn into flashcards',
@@ -288,8 +323,24 @@ export function NotesView({
                 title="Quiz Me"
                 description="Five multiple-choice practice questions"
                 detail="Pick a note and test yourself with five questions. Uses on-device AI when available; otherwise, your note is sent to cloud AI for generation."
+                inferenceSource={quizSource}
+                isSaved={hasSavedQuiz}
+                savedStatusText={
+                  hasSavedQuiz && savedQuiz
+                    ? `Last score: ${savedQuiz.score}/${savedQuiz.total} (${Math.round((savedQuiz.score / savedQuiz.total) * 100)}%)`
+                    : undefined
+                }
+                secondaryAction={
+                  hasSavedQuiz && quizMistakes > 0
+                    ? {
+                        label: `Review Mistakes (${quizMistakes})`,
+                        onClick: handleReviewMistakes,
+                        disabled: !quizTarget || quizNote !== null,
+                      }
+                    : undefined
+                }
                 action={{
-                  label: 'Start quiz',
+                  label: hasSavedQuiz ? 'Retake or view quiz' : 'Start quiz',
                   onClick: handleQuiz,
                   disabled: !quizTarget || quizNote !== null,
                   disabledReason: 'Choose a note to quiz yourself on',
@@ -369,7 +420,11 @@ export function NotesView({
       {quizNote && (
         <QuizModal
           note={quizNote}
-          onClose={() => setQuizNote(null)}
+          initialMode={quizInitialMode}
+          onClose={() => {
+            setQuizNote(null);
+            setQuizInitialMode('normal');
+          }}
         />
       )}
     </div>

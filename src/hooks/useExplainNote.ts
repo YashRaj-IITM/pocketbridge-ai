@@ -18,10 +18,11 @@
  *  - Surfaces which inference path actually ran (on-device vs cloud).
  */
 import { useState, useEffect, useCallback } from 'react';
-import type { Note } from '../types';
+import type { Note, SavedExplanation, SavedProvenance } from '../types';
 import { generateContent } from '../lib/hybridAI';
 import { isCloudAIAvailable } from '../lib/firebase';
 import { isAbortError } from '../lib/abortUtils';
+import { updateStudyMaterialForNote } from '../lib/storage';
 
 export type ExplainStatus =
   | 'checking'
@@ -119,12 +120,34 @@ async function generateExplanation(
   }
 }
 
-export function useExplainNote(note: ExplainInput) {
-  const { title, content } = note;
-  const [state, setState] = useState<ExplainState>(CHECKING);
+export function useExplainNote(
+  note: ExplainInput & { id?: string; updatedAt?: number },
+  initialSaved?: SavedExplanation | null,
+) {
+  const { title, content, id: noteId, updatedAt: noteUpdatedAt } = note;
+  const [state, setState] = useState<ExplainState>(() => {
+    if (initialSaved) {
+      const src: InferenceSource =
+        initialSaved.source === 'on-device' ? 'on-device'
+        : initialSaved.source === 'cloud' ? 'cloud'
+        : null;
+      return {
+        status: 'success',
+        explanation: initialSaved.text,
+        errorMessage: null,
+        source: src,
+      };
+    }
+    return CHECKING;
+  });
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    // Zero AI calls when displaying saved study material without user regenerate gesture
+    if (attempt === 0 && initialSaved) {
+      return;
+    }
+
     let active = true;
     const controller = new AbortController();
     const { signal } = controller;
@@ -133,7 +156,27 @@ export function useExplainNote(note: ExplainInput) {
       if (active && !signal.aborted) setState(GENERATING);
     })
       .then((next) => {
-        if (active && !signal.aborted) setState(next);
+        if (active && !signal.aborted) {
+          setState(next);
+          if (next.status === 'success' && next.explanation && noteId) {
+            const savedSource: SavedProvenance =
+              next.source === 'on-device' ? 'on-device'
+              : next.source === 'cloud' ? 'cloud'
+              : 'unknown';
+            updateStudyMaterialForNote(
+              noteId,
+              {
+                explanation: {
+                  text: next.explanation,
+                  source: savedSource,
+                  generatedAt: Date.now(),
+                  sourceNoteUpdatedAt: noteUpdatedAt ?? Date.now(),
+                },
+              },
+              { requireActiveNote: true }
+            );
+          }
+        }
       })
       .catch((err: unknown) => {
         if (!active || signal.aborted || isAbortError(err)) return;
@@ -149,7 +192,7 @@ export function useExplainNote(note: ExplainInput) {
       active = false;
       controller.abort();
     };
-  }, [title, content, attempt]);
+  }, [title, content, attempt, initialSaved, noteId, noteUpdatedAt]);
 
   const isBusy = state.status === 'checking' || state.status === 'generating';
 
@@ -159,5 +202,7 @@ export function useExplainNote(note: ExplainInput) {
     setAttempt((n) => n + 1);
   }, [isBusy]);
 
-  return { state, isBusy, regenerate };
+  const isFromSaved = attempt === 0 && Boolean(initialSaved) && state.status === 'success';
+
+  return { state, isBusy, regenerate, isFromSaved };
 }

@@ -4,7 +4,7 @@
  */
 import { useState, useCallback, useEffect } from 'react';
 import type { Note } from '../types';
-import { getNotes, saveNotes, generateId } from '../lib/storage';
+import { getNotes, saveNotes, generateId, deleteStudyMaterialForNote } from '../lib/storage';
 
 export type NoteError = string | null;
 
@@ -65,9 +65,20 @@ export function useNotes() {
 
   const deleteNote = useCallback(
     (id: string) => {
-      persist(notes.filter((n) => n.id !== id));
+      const next = notes.filter((n) => n.id !== id);
+      const result = saveNotes(next);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      setNotes(next);
+      setError(null);
+      const cleanupResult = deleteStudyMaterialForNote(id);
+      if (!cleanupResult.ok) {
+        console.warn(`[storage] Failed to clean up study materials for deleted note ${id}:`, cleanupResult.error);
+      }
     },
-    [notes, persist]
+    [notes]
   );
 
   const togglePin = useCallback(

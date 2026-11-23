@@ -6,12 +6,13 @@
  * Escape closes, Tab is trapped inside, focus moves in on open and returns to
  * the trigger on close.
  */
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useMemo } from 'react';
 import type { KeyboardEvent, MouseEvent } from 'react';
-import { Brain, X, Loader2, RefreshCw, AlertTriangle, Info, Cpu, Cloud } from 'lucide-react';
+import { Brain, X, Loader2, RefreshCw, AlertTriangle, Info, Cpu, Cloud, Check } from 'lucide-react';
 import { useExplainNote } from '../hooks/useExplainNote';
 import type { ExplainStatus, InferenceSource } from '../hooks/useExplainNote';
 import type { Note } from '../types';
+import { getStudyMaterialForNote } from '../lib/storage';
 
 type ExplainModalProps = {
   note: Note;
@@ -32,22 +33,34 @@ const UNAVAILABLE_COPY: Record<
   },
 };
 
-function SourceLabel({ source }: { source: InferenceSource }) {
+function SourceLabel({ source, isSaved }: { source: InferenceSource; isSaved?: boolean }) {
   if (source === 'on-device') return (
     <span className="inline-flex items-center gap-1 text-xs font-medium text-violet-600 dark:text-violet-400">
-      <Cpu size={11} aria-hidden="true" /> On-device (Gemini Nano)
+      <Cpu size={11} aria-hidden="true" />
+      {isSaved ? 'Saved · On-device (Gemini Nano)' : 'On-device (Gemini Nano)'}
     </span>
   );
   if (source === 'cloud') return (
     <span className="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400">
-      <Cloud size={11} aria-hidden="true" /> Cloud AI (Gemini)
+      <Cloud size={11} aria-hidden="true" />
+      {isSaved ? 'Saved · Cloud AI (Gemini)' : 'Cloud AI (Gemini)'}
+    </span>
+  );
+  if (isSaved) return (
+    <span className="inline-flex items-center gap-1 text-xs font-medium text-gray-500 dark:text-gray-400">
+      <Check size={11} aria-hidden="true" />
+      Saved explanation
     </span>
   );
   return null;
 }
 
 export function ExplainModal({ note, onClose }: ExplainModalProps) {
-  const { state, isBusy, regenerate } = useExplainNote(note);
+  const initialSaved = useMemo(() => {
+    return getStudyMaterialForNote(note.id)?.explanation ?? null;
+  }, [note.id]);
+
+  const { state, isBusy, regenerate, isFromSaved } = useExplainNote(note, initialSaved);
 
   const titleId = useId();
   const bodyId = useId();
@@ -130,9 +143,12 @@ export function ExplainModal({ note, onClose }: ExplainModalProps) {
               >
                 {note.title}
               </h2>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                AI explanation — hybrid inference
-              </p>
+              <div className="flex items-center gap-2 mt-0.5">
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  {isFromSaved ? 'Saved explanation' : 'AI explanation — hybrid inference'}
+                </p>
+                <SourceLabel source={state.source} isSaved={isFromSaved} />
+              </div>
             </div>
           </div>
           <button

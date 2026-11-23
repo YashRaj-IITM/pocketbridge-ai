@@ -21,7 +21,7 @@
  *  - Aborts in-flight work when the component unmounts.
  */
 import { useState, useEffect, useCallback } from 'react';
-import type { Note } from '../types';
+import type { Note, SavedQuizAttempt } from '../types';
 import { generateContent } from '../lib/hybridAI';
 import { isCloudAIAvailable } from '../lib/firebase';
 import { isAbortError } from '../lib/abortUtils';
@@ -264,12 +264,35 @@ async function generateQuiz(
   }
 }
 
-export function useQuiz(note: QuizInput) {
+export function useQuiz(
+  note: QuizInput & { id?: string; updatedAt?: number },
+  initialSaved?: SavedQuizAttempt | null,
+) {
   const { title, content } = note;
-  const [state, setState] = useState<QuizState>(CHECKING);
+  const [state, setState] = useState<QuizState>(() => {
+    if (initialSaved) {
+      const src: InferenceSource =
+        initialSaved.source === 'on-device' ? 'on-device'
+        : initialSaved.source === 'cloud' ? 'cloud'
+        : null;
+      return {
+        status: 'success',
+        questions: initialSaved.questions,
+        errorMessage: null,
+        source: src,
+        errorCategory: null,
+      };
+    }
+    return CHECKING;
+  });
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    // Zero AI calls when displaying saved quiz without user regenerate gesture
+    if (attempt === 0 && initialSaved) {
+      return;
+    }
+
     let active = true;
     const controller = new AbortController();
     const { signal } = controller;
@@ -295,7 +318,7 @@ export function useQuiz(note: QuizInput) {
       active = false;
       controller.abort();
     };
-  }, [title, content, attempt]);
+  }, [title, content, attempt, initialSaved]);
 
   const isBusy = state.status === 'checking' || state.status === 'generating';
   const regenerate = useCallback(() => {
@@ -304,5 +327,7 @@ export function useQuiz(note: QuizInput) {
     setAttempt((n) => n + 1);
   }, [isBusy]);
 
-  return { state, isBusy, regenerate };
+  const isFromSaved = attempt === 0 && Boolean(initialSaved) && state.status === 'success';
+
+  return { state, isBusy, regenerate, isFromSaved };
 }

@@ -11,7 +11,7 @@
  * card (when the dialog itself or the flip button has focus). The visual card
  * is hidden from assistive tech; a polite live region reads the current face.
  */
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, useMemo } from 'react';
 import type { KeyboardEvent, MouseEvent } from 'react';
 import {
   BookOpen,
@@ -25,10 +25,12 @@ import {
   ChevronRight,
   Cpu,
   Cloud,
+  Check,
 } from 'lucide-react';
 import { useFlashcards, FLASHCARD_COUNT } from '../hooks/useFlashcards';
 import type { FlashcardsStatus } from '../hooks/useFlashcards';
 import type { Note } from '../types';
+import { getStudyMaterialForNote } from '../lib/storage';
 
 type FlashcardsModalProps = {
   note: Note;
@@ -53,7 +55,11 @@ const FACE_BASE =
   'absolute inset-0 flex overflow-y-auto rounded-xl border p-6 text-center';
 
 export function FlashcardsModal({ note, onClose }: FlashcardsModalProps) {
-  const { state, isBusy, regenerate } = useFlashcards(note);
+  const initialSaved = useMemo(() => {
+    return getStudyMaterialForNote(note.id)?.flashcards ?? null;
+  }, [note.id]);
+
+  const { state, isBusy, regenerate, isFromSaved } = useFlashcards(note, initialSaved);
   const [index, setIndex] = useState(0);
   const [revealed, setRevealed] = useState(false);
 
@@ -193,16 +199,24 @@ export function FlashcardsModal({ note, onClose }: FlashcardsModalProps) {
               </h2>
               <div className="flex items-center gap-2 mt-0.5">
                 <p className="text-xs text-gray-500 dark:text-gray-400">
-                  AI flashcards — hybrid inference
+                  {isFromSaved ? 'Saved flashcards' : 'AI flashcards — hybrid inference'}
                 </p>
                 {state.source === 'on-device' && (
                   <span className="inline-flex items-center gap-1 text-xs font-medium text-violet-600 dark:text-violet-400">
-                    <Cpu size={11} aria-hidden="true" /> On-device (Gemini Nano)
+                    <Cpu size={11} aria-hidden="true" />
+                    {isFromSaved ? 'Saved · On-device (Gemini Nano)' : 'On-device (Gemini Nano)'}
                   </span>
                 )}
                 {state.source === 'cloud' && (
                   <span className="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400">
-                    <Cloud size={11} aria-hidden="true" /> Cloud AI (Gemini)
+                    <Cloud size={11} aria-hidden="true" />
+                    {isFromSaved ? 'Saved · Cloud AI (Gemini)' : 'Cloud AI (Gemini)'}
+                  </span>
+                )}
+                {isFromSaved && !state.source && (
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-gray-500 dark:text-gray-400">
+                    <Check size={11} aria-hidden="true" />
+                    Saved
                   </span>
                 )}
               </div>

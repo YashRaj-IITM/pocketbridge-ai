@@ -44,3 +44,57 @@ export type StorageResult<T> =
   | { ok: false; error: string };
 
 export type View = 'notes' | 'subjects' | 'search' | 'settings';
+
+// ── Persistent Study Materials ──────────────────────────────────────────────
+
+export type SavedProvenance = 'on-device' | 'cloud' | 'unknown';
+
+export type SavedExplanation = {
+  text: string;
+  source: SavedProvenance;
+  generatedAt: number;
+  sourceNoteUpdatedAt: number;
+};
+
+export type SavedFlashcard = {
+  question: string;
+  answer: string;
+};
+
+export type SavedFlashcardDeck = {
+  cards: SavedFlashcard[];
+  source: SavedProvenance;
+  generatedAt: number;
+  sourceNoteUpdatedAt: number;
+};
+
+export type SavedQuizQuestion = {
+  question: string;
+  options: string[];
+  correctIndex: number;
+  explanation?: string;
+};
+
+export type SavedQuizAttempt = {
+  questions: SavedQuizQuestion[];
+  answers: (number | null)[];
+  score: number;
+  total: number;
+  source: SavedProvenance;
+  generatedAt: number;
+  completedAt: number;
+  sourceNoteUpdatedAt: number;
+};
+
+export type SavedStudyMaterial = {
+  noteId: string;
+  updatedAt: number;
+  explanation?: SavedExplanation;
+  flashcards?: SavedFlashcardDeck;
+  quiz?: SavedQuizAttempt;
+};
+
+export type StudyMaterialsStore = {
+  version: 1;
+  byNoteId: Record<string, SavedStudyMaterial>;
+};
