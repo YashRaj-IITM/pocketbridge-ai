@@ -212,7 +212,7 @@ export function NotesView({
                 icon="explain"
                 title="Explain"
                 description="Deep concept breakdowns"
-                detail="Pick a note and get a clear explanation generated on your device by Chrome's built-in AI. Nothing is sent to the cloud."
+                detail="Pick a note and get a clear explanation. Uses on-device AI when available; otherwise, your note is sent to cloud AI for generation."
                 action={{
                   label: 'Explain note',
                   onClick: handleExplain,
@@ -251,7 +251,7 @@ export function NotesView({
                 icon="flashcards"
                 title="Flashcards"
                 description="Auto-generated review cards"
-                detail="Pick a note and get five study flashcards generated on your device by Chrome's built-in AI. Nothing is sent to the cloud."
+                detail="Pick a note and get five study flashcards. Uses on-device AI when available; otherwise, your note is sent to cloud AI for generation."
                 action={{
                   label: 'Create flashcards',
                   onClick: handleFlashcards,
@@ -290,7 +290,7 @@ export function NotesView({
                 icon="quiz"
                 title="Quiz Me"
                 description="Five multiple-choice practice questions"
-                detail="Pick a note and test yourself with five questions generated on your device by Chrome's built-in AI. Nothing is sent to the cloud."
+                detail="Pick a note and test yourself with five questions. Uses on-device AI when available; otherwise, your note is sent to cloud AI for generation."
                 action={{
                   label: 'Start quiz',
                   onClick: handleQuiz,

@@ -49,15 +49,18 @@ export type HybridResult = {
  * Returns null when Firebase credentials are not configured, so callers can
  * decide whether to surface an "unavailable" message.
  *
- * @param prompt           The user prompt text.
- * @param signal           Optional AbortSignal — the call is abandoned if aborted.
- * @param generationConfig Optional generation config (e.g. JSON output).
- *                         Applied to the cloud path; Gemini Nano ignores it.
+ * @param prompt                The user prompt text.
+ * @param signal                Optional AbortSignal — the call is abandoned if aborted.
+ * @param generationConfig      Optional generation config (e.g. JSON output).
+ *                              Applied to the cloud path; Gemini Nano ignores it.
+ * @param onDevicePromptOptions Optional on-device prompt options (e.g. responseConstraint).
+ *                              Applied to the on-device path.
  */
 export async function generateContent(
   prompt: string,
   signal?: AbortSignal,
   generationConfig?: GenerationConfig,
+  onDevicePromptOptions?: { responseConstraint?: object },
 ): Promise<HybridResult | null> {
   if (!firebaseAI) return null;
 
@@ -65,13 +68,20 @@ export async function generateContent(
 
   const model = getGenerativeModel(firebaseAI, {
     mode: InferenceMode.PREFER_ON_DEVICE,
+    ...(onDevicePromptOptions
+      ? {
+          onDeviceParams: {
+            promptOptions: onDevicePromptOptions,
+          },
+        }
+      : {}),
     inCloudParams: {
       model: CLOUD_MODEL,
       ...(generationConfig ? { generationConfig } : {}),
     },
   });
 
-  const result = await model.generateContent(prompt);
+  const result = await model.generateContent(prompt, signal ? { signal } : undefined);
   signal?.throwIfAborted();
 
   const response = result.response;

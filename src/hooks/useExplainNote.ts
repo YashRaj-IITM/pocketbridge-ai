@@ -21,6 +21,7 @@ import { useState, useEffect, useCallback } from 'react';
 import type { Note } from '../types';
 import { generateContent } from '../lib/hybridAI';
 import { isCloudAIAvailable } from '../lib/firebase';
+import { isAbortError } from '../lib/abortUtils';
 
 export type ExplainStatus =
   | 'checking'
@@ -124,16 +125,30 @@ export function useExplainNote(note: ExplainInput) {
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    let active = true;
     const controller = new AbortController();
     const { signal } = controller;
 
     void generateExplanation({ title, content }, signal, () => {
-      if (!signal.aborted) setState(GENERATING);
-    }).then((next) => {
-      if (!signal.aborted) setState(next);
-    });
+      if (active && !signal.aborted) setState(GENERATING);
+    })
+      .then((next) => {
+        if (active && !signal.aborted) setState(next);
+      })
+      .catch((err: unknown) => {
+        if (!active || signal.aborted || isAbortError(err)) return;
+        setState({
+          status: 'error',
+          explanation: null,
+          errorMessage: toErrorMessage(err),
+          source: null,
+        });
+      });
 
-    return () => controller.abort();
+    return () => {
+      active = false;
+      controller.abort();
+    };
   }, [title, content, attempt]);
 
   const isBusy = state.status === 'checking' || state.status === 'generating';

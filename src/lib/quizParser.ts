@@ -1,0 +1,360 @@
+/**
+ * quizParser — robust, schema-compliant JSON extraction and validation
+ * for multiple-choice quiz generation responses.
+ *
+ * Supports both on-device fixed-field format ({ q1..q5 }) and cloud array format
+ * ({ questions: [...] } or bare [...]) without mutating text inside strings.
+ */
+import {
+  stripTrailingCommas,
+  escapeControlCharactersInStrings,
+} from './flashcardParser.ts';
+
+export const QUIZ_QUESTION_COUNT = 5;
+export const QUIZ_OPTION_COUNT = 4;
+
+export type QuizQuestion = {
+  question: string;
+  options: string[];
+  correctIndex: number;
+};
+
+/**
+ * Fixed-field JSON schema used for Chrome Gemini Nano grammar-guided decoding.
+ * Explicitly requires q1 through q5, each with 4 options and integer correctIndex.
+ */
+export const FIXED_FIELD_QUIZ_QUESTION = {
+  type: 'object',
+  properties: {
+    question: { type: 'string' },
+    option1: { type: 'string' },
+    option2: { type: 'string' },
+    option3: { type: 'string' },
+    option4: { type: 'string' },
+    correctIndex: {
+      type: 'integer',
+      enum: [0, 1, 2, 3],
+    },
+  },
+  required: ['question', 'option1', 'option2', 'option3', 'option4', 'correctIndex'],
+};
+
+export const FIXED_FIELD_QUIZ_SCHEMA = {
+  type: 'object',
+  properties: {
+    q1: FIXED_FIELD_QUIZ_QUESTION,
+    q2: FIXED_FIELD_QUIZ_QUESTION,
+    q3: FIXED_FIELD_QUIZ_QUESTION,
+    q4: FIXED_FIELD_QUIZ_QUESTION,
+    q5: FIXED_FIELD_QUIZ_QUESTION,
+  },
+  required: ['q1', 'q2', 'q3', 'q4', 'q5'],
+};
+
+export const QUIZ_ON_DEVICE_OPTIONS = {
+  responseConstraint: FIXED_FIELD_QUIZ_SCHEMA,
+} as const;
+
+export type QuizParseErrorCode =
+  | 'EMPTY_RESPONSE'
+  | 'INVALID_JSON'
+  | 'NOT_AN_OBJECT'
+  | 'INVALID_QUESTION_COUNT'
+  | 'MISSING_FIELDS'
+  | 'EMPTY_TEXT'
+  | 'INVALID_INDEX'
+  | 'DUPLICATE_OPTIONS'
+  | 'DUPLICATE_QUESTIONS';
+
+export class QuizParseError extends Error {
+  readonly code: QuizParseErrorCode;
+
+  constructor(code: QuizParseErrorCode, message: string) {
+    super(message);
+    this.name = 'QuizParseError';
+    this.code = code;
+  }
+}
+
+const normalized = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+function isRecord(val: unknown): val is Record<string, unknown> {
+  return typeof val === 'object' && val !== null && !Array.isArray(val);
+}
+
+function tryParseJson(str: string): unknown | null {
+  const trimmed = str.trim();
+  if (!trimmed) return null;
+
+  // 1. Direct parse attempt
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    /* continue */
+  }
+
+  // 2. Parse with trailing commas stripped
+  try {
+    return JSON.parse(stripTrailingCommas(trimmed));
+  } catch {
+    /* continue */
+  }
+
+  // 3. Parse with unescaped control characters in strings escaped
+  const escaped = escapeControlCharactersInStrings(trimmed);
+  try {
+    return JSON.parse(escaped);
+  } catch {
+    /* continue */
+  }
+
+  // 4. Parse with both control characters escaped and trailing commas stripped
+  try {
+    return JSON.parse(stripTrailingCommas(escaped));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Extracts and parses a JSON object or array from raw text, accommodating
+ * optional markdown fences or surrounding commentary without mutating text inside strings.
+ */
+export function parseJsonLoosely(raw: string): unknown {
+  const text = raw.trim();
+  if (!text) {
+    throw new QuizParseError('EMPTY_RESPONSE', 'The model returned an empty response.');
+  }
+
+  // 1. Direct attempt
+  const direct = tryParseJson(text);
+  if (direct !== null) return direct;
+
+  // 2. Fenced code block anywhere in text
+  const fenceRegex = /```(?:json)?\s*([\s\S]*?)\s*```/gi;
+  let match: RegExpExecArray | null;
+  while ((match = fenceRegex.exec(text)) !== null) {
+    const candidate = match[1]?.trim();
+    if (candidate) {
+      const parsed = tryParseJson(candidate);
+      if (parsed !== null) return parsed;
+    }
+  }
+
+  // 3. Balanced span extraction: find outermost object `{...}` or array `[...]`
+  const spans: { start: number; end: number }[] = [];
+  const firstBrace = text.indexOf('{');
+  const lastBrace = text.lastIndexOf('}');
+  if (firstBrace !== -1 && lastBrace > firstBrace) {
+    spans.push({ start: firstBrace, end: lastBrace });
+  }
+
+  const firstBracket = text.indexOf('[');
+  const lastBracket = text.lastIndexOf(']');
+  if (firstBracket !== -1 && lastBracket > firstBracket) {
+    spans.push({ start: firstBracket, end: lastBracket });
+  }
+
+  // Try the span that starts earlier first
+  spans.sort((a, b) => a.start - b.start);
+  for (const { start, end } of spans) {
+    const slice = text.slice(start, end + 1);
+    const parsed = tryParseJson(slice);
+    if (parsed !== null) return parsed;
+  }
+
+  throw new QuizParseError(
+    'INVALID_JSON',
+    'The model did not return valid JSON, so no quiz questions could be read.',
+  );
+}
+
+/**
+ * Parses and validates the fixed-field { q1..q5 } shape produced by Gemini Nano
+ * under FIXED_FIELD_QUIZ_SCHEMA.
+ */
+export function parseFixedFieldQuiz(record: Record<string, unknown>): QuizQuestion[] {
+  const keys = ['q1', 'q2', 'q3', 'q4', 'q5'];
+  const questions: QuizQuestion[] = [];
+  const seenQuestions = new Set<string>();
+
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i];
+    const qObj = record[key];
+    if (!isRecord(qObj)) {
+      throw new QuizParseError('MISSING_FIELDS', `Question "${key}" is missing or is not an object.`);
+    }
+
+    // Question text
+    if (typeof qObj.question !== 'string' || !qObj.question.trim()) {
+      throw new QuizParseError('EMPTY_TEXT', `Question "${key}" has empty or missing question text.`);
+    }
+    const question = qObj.question.trim();
+    const normQ = normalized(question);
+    if (seenQuestions.has(normQ)) {
+      throw new QuizParseError('DUPLICATE_QUESTIONS', `Question "${key}" is repeated.`);
+    }
+    seenQuestions.add(normQ);
+
+    // Options
+    const rawOptions = [qObj.option1, qObj.option2, qObj.option3, qObj.option4];
+    const options: string[] = [];
+    const seenOptions = new Set<string>();
+
+    for (let optIdx = 0; optIdx < 4; optIdx++) {
+      const optVal = rawOptions[optIdx];
+      if (typeof optVal !== 'string' || !optVal.trim()) {
+        throw new QuizParseError(
+          'EMPTY_TEXT',
+          `Question "${key}" option${optIdx + 1} is empty or missing.`,
+        );
+      }
+      const optText = optVal.trim();
+      const normOpt = normalized(optText);
+      if (seenOptions.has(normOpt)) {
+        throw new QuizParseError(
+          'DUPLICATE_OPTIONS',
+          `Question "${key}" has duplicate option: "${optText}".`,
+        );
+      }
+      seenOptions.add(normOpt);
+      options.push(optText);
+    }
+
+    // correctIndex
+    const correctIndex = qObj.correctIndex;
+    if (
+      typeof correctIndex !== 'number' ||
+      !Number.isInteger(correctIndex) ||
+      correctIndex < 0 ||
+      correctIndex > 3
+    ) {
+      throw new QuizParseError(
+        'INVALID_INDEX',
+        `Question "${key}" has invalid correctIndex: ${String(correctIndex)}. Must be an integer between 0 and 3.`,
+      );
+    }
+
+    questions.push({ question, options, correctIndex });
+  }
+
+  return questions;
+}
+
+/**
+ * Parses and validates the array format ({ questions: [...] } or bare [...])
+ * used by Cloud Gemini structured output.
+ */
+export function parseArrayQuiz(list: unknown[]): QuizQuestion[] {
+  if (list.length !== QUIZ_QUESTION_COUNT) {
+    throw new QuizParseError(
+      'INVALID_QUESTION_COUNT',
+      `The model returned ${list.length} question${list.length === 1 ? '' : 's'} instead of ${QUIZ_QUESTION_COUNT}.`,
+    );
+  }
+
+  const seenQuestions = new Set<string>();
+  return list.map((item, i): QuizQuestion => {
+    if (!isRecord(item)) {
+      throw new QuizParseError('MISSING_FIELDS', `Question ${i + 1} has an invalid format.`);
+    }
+
+    if (typeof item.question !== 'string' || !item.question.trim()) {
+      throw new QuizParseError('EMPTY_TEXT', `Question ${i + 1} has empty or missing question text.`);
+    }
+    const question = item.question.trim();
+    const normQ = normalized(question);
+    if (seenQuestions.has(normQ)) {
+      throw new QuizParseError('DUPLICATE_QUESTIONS', `Question ${i + 1} is repeated.`);
+    }
+    seenQuestions.add(normQ);
+
+    // Options can be in item.options (array) or item.option1..option4
+    let rawOptions: unknown[];
+    if (Array.isArray(item.options)) {
+      rawOptions = item.options;
+    } else if (
+      'option1' in item ||
+      'option2' in item ||
+      'option3' in item ||
+      'option4' in item
+    ) {
+      rawOptions = [item.option1, item.option2, item.option3, item.option4];
+    } else {
+      throw new QuizParseError('MISSING_FIELDS', `Question ${i + 1} needs four options.`);
+    }
+
+    if (rawOptions.length !== QUIZ_OPTION_COUNT) {
+      throw new QuizParseError(
+        'MISSING_FIELDS',
+        `Question ${i + 1} must have exactly ${QUIZ_OPTION_COUNT} options, got ${rawOptions.length}.`,
+      );
+    }
+
+    const options: string[] = [];
+    const seenOptions = new Set<string>();
+    for (let optIdx = 0; optIdx < QUIZ_OPTION_COUNT; optIdx++) {
+      const optVal = rawOptions[optIdx];
+      if (typeof optVal !== 'string' || !optVal.trim()) {
+        throw new QuizParseError('EMPTY_TEXT', `Question ${i + 1} option ${optIdx + 1} is empty.`);
+      }
+      const optText = optVal.trim();
+      const normOpt = normalized(optText);
+      if (seenOptions.has(normOpt)) {
+        throw new QuizParseError('DUPLICATE_OPTIONS', `Question ${i + 1} has duplicate options.`);
+      }
+      seenOptions.add(normOpt);
+      options.push(optText);
+    }
+
+    const correctIndex = item.correctIndex;
+    if (
+      typeof correctIndex !== 'number' ||
+      !Number.isInteger(correctIndex) ||
+      correctIndex < 0 ||
+      correctIndex > 3
+    ) {
+      throw new QuizParseError('INVALID_INDEX', `Question ${i + 1} has an invalid answer index.`);
+    }
+
+    return { question, options, correctIndex };
+  });
+}
+
+/**
+ * Validates parsed JSON structure and produces exactly five validated quiz questions.
+ * Supports both on-device fixed-field format ({ q1..q5 }) and cloud array format
+ * ({ questions: [...] } or bare [...]).
+ * Rejects missing fields, wrong counts, and malformed inputs with QuizParseError.
+ */
+export function parseQuiz(raw: string): QuizQuestion[] {
+  const parsed = parseJsonLoosely(raw);
+
+  if (isRecord(parsed)) {
+    // 1. Check fixed-field q1..q5 shape
+    if ('q1' in parsed || 'q2' in parsed || 'q3' in parsed || 'q4' in parsed || 'q5' in parsed) {
+      return parseFixedFieldQuiz(parsed);
+    }
+
+    // 2. Check { questions: [...] } wrapper
+    if ('questions' in parsed) {
+      const list = parsed.questions;
+      if (Array.isArray(list)) {
+        return parseArrayQuiz(list);
+      }
+      throw new QuizParseError('NOT_AN_OBJECT', 'The "questions" property is not an array.');
+    }
+
+    throw new QuizParseError(
+      'NOT_AN_OBJECT',
+      'The model returned an unrecognized JSON structure for the quiz.',
+    );
+  }
+
+  // 3. Bare array [...]
+  if (Array.isArray(parsed)) {
+    return parseArrayQuiz(parsed);
+  }
+
+  throw new QuizParseError('NOT_AN_OBJECT', 'The model did not return a JSON object or array.');
+}

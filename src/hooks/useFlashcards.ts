@@ -22,14 +22,17 @@ import { useState, useEffect, useCallback } from 'react';
 import type { Note } from '../types';
 import { generateContent } from '../lib/hybridAI';
 import { isCloudAIAvailable } from '../lib/firebase';
+import { isAbortError } from '../lib/abortUtils';
 import type { InferenceSource } from './useExplainNote';
+import {
+  FLASHCARD_COUNT,
+  parseFlashcards,
+  FlashcardParseError,
+  FIXED_FIELD_SCHEMA,
+  type Flashcard,
+} from '../lib/flashcardParser';
 
-export const FLASHCARD_COUNT = 5;
-
-export type Flashcard = {
-  question: string;
-  answer: string;
-};
+export { FLASHCARD_COUNT, parseFlashcards, type Flashcard };
 
 export type FlashcardsStatus =
   | 'checking'
@@ -37,6 +40,14 @@ export type FlashcardsStatus =
   | 'success'
   | 'unavailable'
   | 'error';
+
+export type FlashcardsErrorCategory =
+  | 'inference_failed'
+  | 'empty_response'
+  | 'json_parse_error'
+  | 'invalid_card_count'
+  | 'missing_fields'
+  | 'unknown';
 
 export type FlashcardsState = {
   status: FlashcardsStatus;
@@ -46,29 +57,32 @@ export type FlashcardsState = {
   errorMessage: string | null;
   /** Which inference path produced the result. */
   source: InferenceSource;
+  /** Privacy-safe diagnostic failure category (never contains note or prompt content). */
+  errorCategory?: FlashcardsErrorCategory | null;
 };
 
 type FlashcardsInput = Pick<Note, 'title' | 'content'>;
 
-const CHECKING: FlashcardsState = { status: 'checking', cards: null, errorMessage: null, source: null };
-const GENERATING: FlashcardsState = { status: 'generating', cards: null, errorMessage: null, source: null };
+const CHECKING: FlashcardsState = { status: 'checking', cards: null, errorMessage: null, source: null, errorCategory: null };
+const GENERATING: FlashcardsState = { status: 'generating', cards: null, errorMessage: null, source: null, errorCategory: null };
 
 const SYSTEM_PROMPT = [
   "You create study flashcards from a student's note inside a note-taking app.",
-  `Write exactly ${FLASHCARD_COUNT} flashcards.`,
-  'Each flashcard has a short, specific question and a concise, correct answer of one to three sentences.',
+  `Write exactly ${FLASHCARD_COUNT} flashcards labeled card1, card2, card3, card4, and card5.`,
+  'Each flashcard must have a short, specific question and one short sentence per answer.',
   'Cover different ideas from the note and never repeat a question.',
   'Base every card on the note, using widely known background only to clarify.',
   'Do not invent facts the note does not support.',
-  'Use plain text only inside the cards: no markdown symbols.',
-  'Reply with JSON only, in exactly this shape and with nothing before or after it:',
-  '{"flashcards":[{"question":"...","answer":"..."}]}',
+  'Use plain text only inside questions and answers: no markdown formatting.',
+  'Output strictly valid RFC 8259 JSON. Do not include markdown code fences, commentary, or text before or after the JSON.',
+  'Always escape double quotes inside text with a backslash. Do not use trailing commas.',
+  'Reply strictly in JSON shape with keys card1 through card5:',
+  '{"card1":{"question":"...","answer":"..."},"card2":{"question":"...","answer":"..."},"card3":{"question":"...","answer":"..."},"card4":{"question":"...","answer":"..."},"card5":{"question":"...","answer":"..."}}',
 ].join(' ');
 
 /**
- * JSON Schema for the flashcards response.
- * Used as responseJsonSchema on the cloud path (requires responseMimeType:
- * 'application/json') and as responseConstraint on the Prompt API path.
+ * JSON Schema for the cloud response path.
+ * Cloud Gemini uses responseJsonSchema via FLASHCARDS_CLOUD_CONFIG.
  */
 const FLASHCARDS_JSON_SCHEMA: Record<string, unknown> = {
   type: 'object',
@@ -93,12 +107,20 @@ const FLASHCARDS_JSON_SCHEMA: Record<string, unknown> = {
 };
 
 /**
- * GenerationConfig for the cloud path: request JSON output constrained by
- * FLASHCARDS_JSON_SCHEMA via responseJsonSchema (supported since firebase@13+).
+ * GenerationConfig for the cloud fallback path: requests JSON output constrained by
+ * FLASHCARDS_JSON_SCHEMA via responseJsonSchema.
  */
-const FLASHCARDS_GENERATION_CONFIG = {
+const FLASHCARDS_CLOUD_CONFIG = {
   responseMimeType: 'application/json',
   responseJsonSchema: FLASHCARDS_JSON_SCHEMA,
+} as const;
+
+/**
+ * Prompt options for on-device Gemini Nano: grammar-constrained to
+ * exactly five required properties (card1..card5) via FIXED_FIELD_SCHEMA.
+ */
+const FLASHCARDS_ON_DEVICE_OPTIONS = {
+  responseConstraint: FIXED_FIELD_SCHEMA,
 } as const;
 
 function buildPrompt({ title, content }: FlashcardsInput): string {
@@ -109,50 +131,6 @@ function toErrorMessage(err: unknown): string {
   if (err instanceof Error) return err.message || err.name;
   if (typeof err === 'string') return err;
   return 'Unknown error';
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function parseJsonLoosely(raw: string): unknown {
-  let text = raw.trim();
-  const fenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(text);
-  if (fenced?.[1] !== undefined) text = fenced[1].trim();
-  try { return JSON.parse(text); } catch { /* fall through */ }
-  const spans = [
-    { open: '{', close: '}' },
-    { open: '[', close: ']' },
-  ]
-    .map(({ open, close }) => ({ start: text.indexOf(open), end: text.lastIndexOf(close) }))
-    .filter(({ start, end }) => start !== -1 && end > start)
-    .sort((a, b) => a.start - b.start);
-  for (const { start, end } of spans) {
-    try { return JSON.parse(text.slice(start, end + 1)); } catch { /* try next */ }
-  }
-  throw new Error('The model did not return valid JSON, so no flashcards could be read.');
-}
-
-export function parseFlashcards(raw: string): Flashcard[] {
-  if (raw.trim() === '') throw new Error('The model returned an empty response.');
-  const parsed = parseJsonLoosely(raw);
-  const list = Array.isArray(parsed)
-    ? parsed
-    : isRecord(parsed) && Array.isArray(parsed.flashcards)
-      ? (parsed.flashcards as unknown[])
-      : null;
-  if (list === null) throw new Error('The model reply did not contain a list of flashcards.');
-  if (list.length !== FLASHCARD_COUNT) {
-    throw new Error(
-      `The model returned ${list.length} flashcard${list.length === 1 ? '' : 's'} instead of ${FLASHCARD_COUNT}.`,
-    );
-  }
-  return list.map((item, i): Flashcard => {
-    const question = isRecord(item) && typeof item.question === 'string' ? item.question.trim() : '';
-    const answer = isRecord(item) && typeof item.answer === 'string' ? item.answer.trim() : '';
-    if (question === '' || answer === '') throw new Error(`Flashcard ${i + 1} is missing its question or answer.`);
-    return { question, answer };
-  });
 }
 
 async function generateFlashcards(
@@ -182,11 +160,15 @@ async function generateFlashcards(
   signal.throwIfAborted();
   onGenerating();
 
+  let src: InferenceSource = null;
+  let rawText = '';
+
   try {
     const result = await generateContent(
       buildPrompt(note),
       signal,
-      FLASHCARDS_GENERATION_CONFIG,
+      FLASHCARDS_CLOUD_CONFIG,
+      FLASHCARDS_ON_DEVICE_OPTIONS,
     );
     signal.throwIfAborted();
 
@@ -194,20 +176,60 @@ async function generateFlashcards(
       throw new Error('The model returned an empty response.');
     }
 
-    const src: InferenceSource =
+    src =
       result.source === 'on_device' ? 'on-device'
       : result.source === 'in_cloud' ? 'cloud'
       : null;
 
+    rawText = result.text;
+  } catch (err) {
+    signal.throwIfAborted();
+    return {
+      status: 'error',
+      cards: null,
+      errorMessage: toErrorMessage(err),
+      source: null,
+      errorCategory: 'inference_failed',
+    };
+  }
+
+  // Parse and validate flashcards — preserves inference source for diagnostics if parsing fails
+  try {
+    const cards = parseFlashcards(rawText);
     return {
       status: 'success',
-      cards: parseFlashcards(result.text),
+      cards,
       errorMessage: null,
       source: src,
+      errorCategory: null,
     };
   } catch (err) {
     signal.throwIfAborted();
-    return { status: 'error', cards: null, errorMessage: toErrorMessage(err), source: null };
+    let errorCategory: FlashcardsErrorCategory = 'unknown';
+    if (err instanceof FlashcardParseError) {
+      switch (err.code) {
+        case 'EMPTY_RESPONSE':
+          errorCategory = 'empty_response';
+          break;
+        case 'INVALID_JSON':
+        case 'NOT_A_LIST':
+          errorCategory = 'json_parse_error';
+          break;
+        case 'INVALID_CARD_COUNT':
+          errorCategory = 'invalid_card_count';
+          break;
+        case 'MISSING_FIELDS':
+          errorCategory = 'missing_fields';
+          break;
+      }
+    }
+    return {
+      status: 'error',
+      cards: null,
+      errorMessage: toErrorMessage(err),
+      source: src,
+      errorCategory,
+    };
   }
 }
 
@@ -217,14 +239,31 @@ export function useFlashcards(note: FlashcardsInput) {
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    let active = true;
     const controller = new AbortController();
     const { signal } = controller;
+
     void generateFlashcards({ title, content }, signal, () => {
-      if (!signal.aborted) setState(GENERATING);
-    }).then((next) => {
-      if (!signal.aborted) setState(next);
-    });
-    return () => controller.abort();
+      if (active && !signal.aborted) setState(GENERATING);
+    })
+      .then((next) => {
+        if (active && !signal.aborted) setState(next);
+      })
+      .catch((err: unknown) => {
+        if (!active || signal.aborted || isAbortError(err)) return;
+        setState({
+          status: 'error',
+          cards: null,
+          errorMessage: toErrorMessage(err),
+          source: null,
+          errorCategory: 'unknown',
+        });
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
   }, [title, content, attempt]);
 
   const isBusy = state.status === 'checking' || state.status === 'generating';

@@ -3,13 +3,15 @@
  * Firebase AI Logic with InferenceMode.PREFER_ON_DEVICE.
  *
  * The Firebase SDK owns both paths:
- *  - On-device: SDK's ChromeAdapter calls Chrome's Gemini Nano.
+ *  - On-device: SDK's ChromeAdapter calls Chrome's Gemini Nano with
+ *               grammar-guided decoding (responseConstraint: FIXED_FIELD_QUIZ_SCHEMA).
  *  - Cloud:     SDK falls back to the configured Gemini cloud model with
  *               structured JSON output (responseMimeType + responseJsonSchema).
  *
  * JSON output:
- *  - The cloud path uses responseJsonSchema to request structured output.
- *  - parseQuiz() validates the output from both paths before accepting it.
+ *  - On-device uses FIXED_FIELD_QUIZ_SCHEMA (q1..q5 with option1..option4 and correctIndex).
+ *  - Cloud path uses responseJsonSchema to request structured array output.
+ *  - parseQuiz() validates and normalizes output from both paths before accepting it.
  *  - Anything that is not exactly five valid questions is an error.
  *  - Options are shuffled per-question after parsing (correctIndex updated).
  *
@@ -22,15 +24,27 @@ import { useState, useEffect, useCallback } from 'react';
 import type { Note } from '../types';
 import { generateContent } from '../lib/hybridAI';
 import { isCloudAIAvailable } from '../lib/firebase';
+import { isAbortError } from '../lib/abortUtils';
 import type { InferenceSource } from './useExplainNote';
+import {
+  QUIZ_QUESTION_COUNT,
+  QUIZ_OPTION_COUNT,
+  parseQuiz,
+  QuizParseError,
+  QUIZ_ON_DEVICE_OPTIONS,
+  FIXED_FIELD_QUIZ_SCHEMA,
+  type QuizQuestion,
+  type QuizParseErrorCode,
+} from '../lib/quizParser';
 
-export const QUIZ_QUESTION_COUNT = 5;
-export const QUIZ_OPTION_COUNT = 4;
-
-export type QuizQuestion = {
-  question: string;
-  options: string[];
-  correctIndex: number;
+export {
+  QUIZ_QUESTION_COUNT,
+  QUIZ_OPTION_COUNT,
+  parseQuiz,
+  QuizParseError,
+  FIXED_FIELD_QUIZ_SCHEMA,
+  type QuizQuestion,
+  type QuizParseErrorCode,
 };
 
 export type QuizStatus =
@@ -40,29 +54,43 @@ export type QuizStatus =
   | 'unavailable'
   | 'error';
 
+export type QuizErrorCategory =
+  | 'inference_failed'
+  | 'empty_response'
+  | 'json_parse_error'
+  | 'invalid_question_count'
+  | 'missing_fields'
+  | 'invalid_index'
+  | 'duplicate_options'
+  | 'duplicate_questions'
+  | 'unknown';
+
 export type QuizState = {
   status: QuizStatus;
   questions: QuizQuestion[] | null;
   errorMessage: string | null;
   /** Which inference path produced the result. */
   source: InferenceSource;
+  errorCategory?: QuizErrorCategory | null;
 };
 
 type QuizInput = Pick<Note, 'title' | 'content'>;
 
-const CHECKING: QuizState = { status: 'checking', questions: null, errorMessage: null, source: null };
-const GENERATING: QuizState = { status: 'generating', questions: null, errorMessage: null, source: null };
+const CHECKING: QuizState = { status: 'checking', questions: null, errorMessage: null, source: null, errorCategory: null };
+const GENERATING: QuizState = { status: 'generating', questions: null, errorMessage: null, source: null, errorCategory: null };
 
-const SYSTEM_PROMPT =
-  'Create exactly five distinct multiple-choice study questions based only on the ' +
-  'supplied note. Each question must have exactly four distinct, plausible options ' +
-  'and one correct answer. Use different concepts from the note; do not invent facts. ' +
-  'Reply ONLY with JSON in this shape: ' +
-  '{"questions":[{"question":"...","options":["...","...","...","..."],"correctIndex":0}]}. ' +
-  'correctIndex is zero-based (0 to 3). No markdown.';
+const SYSTEM_PROMPT = [
+  'Create exactly 5 distinct multiple-choice study questions based on the note.',
+  'Cover different concepts from the note and do not invent facts.',
+  'Write questions and options concisely.',
+  'Each question must have exactly 4 plausible options (option1, option2, option3, option4) and correctIndex.',
+  'correctIndex is zero-based: 0 for option1, 1 for option2, 2 for option3, 3 for option4. Index must be 0, 1, 2, or 3. Never use 4.',
+  'Reply strictly in JSON with keys q1 through q5:',
+  '{"q1":{"question":"...","option1":"...","option2":"...","option3":"...","option4":"...","correctIndex":0},"q2":{...},"q3":{...},"q4":{...},"q5":{...}}',
+].join(' ');
 
 /**
- * JSON Schema for the quiz response.
+ * JSON Schema for the cloud response path.
  * Used as responseJsonSchema on the cloud path (requires responseMimeType:
  * 'application/json').
  */
@@ -101,70 +129,13 @@ const QUIZ_GENERATION_CONFIG = {
 } as const;
 
 function buildPrompt({ title, content }: QuizInput): string {
-  return `${SYSTEM_PROMPT}\n\nTitle: ${title}\n\nNote:\n${content}\n\nCreate exactly five multiple-choice questions.`;
+  return `${SYSTEM_PROMPT}\n\nTitle: ${title}\n\nNote:\n${content}\n\nCreate exactly 5 multiple-choice questions.`;
 }
 
 function toErrorMessage(err: unknown): string {
   if (err instanceof Error) return err.message || err.name;
   if (typeof err === 'string') return err;
   return 'Unknown error';
-}
-
-const normalized = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-
-export function parseQuiz(raw: string): QuizQuestion[] {
-  let source = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(source);
-  } catch {
-    const start = source.indexOf('{');
-    const end = source.lastIndexOf('}');
-    if (start < 0 || end <= start) throw new Error('The model did not return valid JSON.');
-    try { parsed = JSON.parse(source.slice(start, end + 1)); }
-    catch { throw new Error('The model did not return valid JSON.'); }
-  }
-
-  if (typeof parsed !== 'object' || parsed === null || !('questions' in parsed)) {
-    throw new Error('The model did not return a questions list.');
-  }
-  const list = (parsed as { questions: unknown }).questions;
-  if (!Array.isArray(list) || list.length !== QUIZ_QUESTION_COUNT) {
-    throw new Error('The model must return exactly five questions.');
-  }
-  const seen = new Set<string>();
-  return list.map((item: unknown, i: number): QuizQuestion => {
-    if (typeof item !== 'object' || item === null) {
-      throw new Error(`Question ${i + 1} has an invalid format.`);
-    }
-    const q = item as Record<string, unknown>;
-    const question = typeof q.question === 'string' ? q.question.trim() : '';
-    if (!question || seen.has(normalized(question))) {
-      throw new Error(`Question ${i + 1} is empty or repeated.`);
-    }
-    seen.add(normalized(question));
-    if (
-      !Array.isArray(q.options) ||
-      q.options.length !== QUIZ_OPTION_COUNT ||
-      q.options.some((o: unknown) => typeof o !== 'string' || !o.trim())
-    ) {
-      throw new Error(`Question ${i + 1} needs four nonempty options.`);
-    }
-    const options = (q.options as string[]).map((o) => o.trim());
-    if (new Set(options.map(normalized)).size !== QUIZ_OPTION_COUNT) {
-      throw new Error(`Question ${i + 1} has duplicate options.`);
-    }
-    const correctIndex = q.correctIndex;
-    if (
-      typeof correctIndex !== 'number' ||
-      !Number.isInteger(correctIndex) ||
-      correctIndex < 0 ||
-      correctIndex > 3
-    ) {
-      throw new Error(`Question ${i + 1} has an invalid answer index.`);
-    }
-    return { question, options, correctIndex };
-  });
 }
 
 function shuffleQuestions(questions: QuizQuestion[]): QuizQuestion[] {
@@ -209,11 +180,15 @@ async function generateQuiz(
   signal.throwIfAborted();
   onGenerating();
 
+  let rawText: string;
+  let src: InferenceSource = null;
+
   try {
     const result = await generateContent(
       buildPrompt(note),
       signal,
       QUIZ_GENERATION_CONFIG,
+      QUIZ_ON_DEVICE_OPTIONS,
     );
     signal.throwIfAborted();
 
@@ -221,20 +196,70 @@ async function generateQuiz(
       throw new Error('The model returned an empty response.');
     }
 
-    const src: InferenceSource =
+    src =
       result.source === 'on_device' ? 'on-device'
       : result.source === 'in_cloud' ? 'cloud'
       : null;
 
+    rawText = result.text;
+  } catch (err) {
+    signal.throwIfAborted();
+    return {
+      status: 'error',
+      questions: null,
+      errorMessage: toErrorMessage(err),
+      source: null,
+      errorCategory: 'inference_failed',
+    };
+  }
+
+  // Parse and validate quiz — preserves inference source for diagnostics if parsing fails
+  try {
+    const parsed = parseQuiz(rawText);
     return {
       status: 'success',
-      questions: shuffleQuestions(parseQuiz(result.text)),
+      questions: shuffleQuestions(parsed),
       errorMessage: null,
       source: src,
+      errorCategory: null,
     };
   } catch (err) {
     signal.throwIfAborted();
-    return { status: 'error', questions: null, errorMessage: toErrorMessage(err), source: null };
+    let errorCategory: QuizErrorCategory = 'unknown';
+    if (err instanceof QuizParseError) {
+      switch (err.code) {
+        case 'EMPTY_RESPONSE':
+          errorCategory = 'empty_response';
+          break;
+        case 'INVALID_JSON':
+        case 'NOT_AN_OBJECT':
+          errorCategory = 'json_parse_error';
+          break;
+        case 'INVALID_QUESTION_COUNT':
+          errorCategory = 'invalid_question_count';
+          break;
+        case 'MISSING_FIELDS':
+        case 'EMPTY_TEXT':
+          errorCategory = 'missing_fields';
+          break;
+        case 'INVALID_INDEX':
+          errorCategory = 'invalid_index';
+          break;
+        case 'DUPLICATE_OPTIONS':
+          errorCategory = 'duplicate_options';
+          break;
+        case 'DUPLICATE_QUESTIONS':
+          errorCategory = 'duplicate_questions';
+          break;
+      }
+    }
+    return {
+      status: 'error',
+      questions: null,
+      errorMessage: toErrorMessage(err),
+      source: src,
+      errorCategory,
+    };
   }
 }
 
@@ -244,14 +269,31 @@ export function useQuiz(note: QuizInput) {
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    let active = true;
     const controller = new AbortController();
     const { signal } = controller;
+
     void generateQuiz({ title, content }, signal, () => {
-      if (!signal.aborted) setState(GENERATING);
-    }).then((next) => {
-      if (!signal.aborted) setState(next);
-    });
-    return () => controller.abort();
+      if (active && !signal.aborted) setState(GENERATING);
+    })
+      .then((next) => {
+        if (active && !signal.aborted) setState(next);
+      })
+      .catch((err: unknown) => {
+        if (!active || signal.aborted || isAbortError(err)) return;
+        setState({
+          status: 'error',
+          questions: null,
+          errorMessage: toErrorMessage(err),
+          source: null,
+          errorCategory: 'unknown',
+        });
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
   }, [title, content, attempt]);
 
   const isBusy = state.status === 'checking' || state.status === 'generating';
