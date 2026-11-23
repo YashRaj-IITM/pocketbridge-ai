@@ -10,6 +10,7 @@ import { AIFeatureCard } from '../components/AIFeatureCard';
 import { ExplainModal } from '../components/ExplainModal';
 import { FlashcardsModal } from '../components/FlashcardsModal';
 import { QuizModal } from '../components/QuizModal';
+import { resolveSelectedStudyNote } from '../lib/noteSelection';
 import type { Note, Subject } from '../types';
 
 type NotesViewProps = {
@@ -36,11 +37,9 @@ export function NotesView({
   const [showEditor, setShowEditor] = useState(false);
   const [editingNote, setEditingNote] = useState<Note | null>(null);
   const [deletingNote, setDeletingNote] = useState<Note | null>(null);
-  const [explainSelectionId, setExplainSelectionId] = useState<string | null>(null);
+  const [selectedStudyNoteId, setSelectedStudyNoteId] = useState<string | null>(null);
   const [explainingNote, setExplainingNote] = useState<Note | null>(null);
-  const [flashcardsSelectionId, setFlashcardsSelectionId] = useState<string | null>(null);
   const [flashcardsNote, setFlashcardsNote] = useState<Note | null>(null);
-  const [quizSelectionId, setQuizSelectionId] = useState<string | null>(null);
   const [quizNote, setQuizNote] = useState<Note | null>(null);
 
   const displayNotes = filterSubjectId
@@ -51,20 +50,15 @@ export function NotesView({
   const unpinned = displayNotes.filter((n) => !n.isPinned);
   const subject = subjects.find((s) => s.id === filterSubjectId);
 
-  // Note picker for Explain: same order as the grid. If the chosen note was
-  // deleted or filtered out, fall back to the first visible note.
-  const explainOptions = [...pinned, ...unpinned];
-  const explainTarget: Note | undefined =
-    explainOptions.find((n) => n.id === explainSelectionId) ?? explainOptions[0];
+  // Unified note selection for all AI study features:
+  // Pinned first, then unpinned. If the chosen note was deleted or filtered out,
+  // falls back to the first visible note.
+  const studyOptions = [...pinned, ...unpinned];
+  const selectedStudyNote = resolveSelectedStudyNote(studyOptions, selectedStudyNoteId);
 
-  // Note picker for Flashcards: same options and fallback rules as Explain,
-  // but with its own selection so the two pickers are independent.
-  const flashcardsTarget: Note | undefined =
-    explainOptions.find((n) => n.id === flashcardsSelectionId) ?? explainOptions[0];
-
-  // Note picker for Quiz: same options and fallback rules.
-  const quizTarget: Note | undefined =
-    explainOptions.find((n) => n.id === quizSelectionId) ?? explainOptions[0];
+  const explainTarget = selectedStudyNote;
+  const flashcardsTarget = selectedStudyNote;
+  const quizTarget = selectedStudyNote;
 
   function subjectOf(note: Note) {
     return subjects.find((s) => s.id === note.subjectId);
@@ -209,6 +203,7 @@ export function NotesView({
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <AIFeatureCard
+                id="ai-card-explain"
                 icon="explain"
                 title="Explain"
                 description="Deep concept breakdowns"
@@ -229,8 +224,8 @@ export function NotesView({
                   </label>
                   <select
                     id="explain-note-select"
-                    value={explainTarget?.id ?? ''}
-                    onChange={(e) => setExplainSelectionId(e.target.value || null)}
+                    value={selectedStudyNote?.id ?? ''}
+                    onChange={(e) => setSelectedStudyNoteId(e.target.value || null)}
                     className="
                       w-full px-3 py-2 rounded-lg border text-sm
                       bg-white dark:bg-gray-800
@@ -239,7 +234,7 @@ export function NotesView({
                       focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent
                     "
                   >
-                    {explainOptions.map((n) => (
+                    {studyOptions.map((n) => (
                       <option key={n.id} value={n.id}>
                         {n.title}
                       </option>
@@ -248,6 +243,7 @@ export function NotesView({
                 </div>
               </AIFeatureCard>
               <AIFeatureCard
+                id="ai-card-flashcards"
                 icon="flashcards"
                 title="Flashcards"
                 description="Auto-generated review cards"
@@ -268,8 +264,8 @@ export function NotesView({
                   </label>
                   <select
                     id="flashcards-note-select"
-                    value={flashcardsTarget?.id ?? ''}
-                    onChange={(e) => setFlashcardsSelectionId(e.target.value || null)}
+                    value={selectedStudyNote?.id ?? ''}
+                    onChange={(e) => setSelectedStudyNoteId(e.target.value || null)}
                     className="
                       w-full px-3 py-2 rounded-lg border text-sm
                       bg-white dark:bg-gray-800
@@ -278,7 +274,7 @@ export function NotesView({
                       focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent
                     "
                   >
-                    {explainOptions.map((n) => (
+                    {studyOptions.map((n) => (
                       <option key={n.id} value={n.id}>
                         {n.title}
                       </option>
@@ -287,6 +283,7 @@ export function NotesView({
                 </div>
               </AIFeatureCard>
               <AIFeatureCard
+                id="ai-card-quiz"
                 icon="quiz"
                 title="Quiz Me"
                 description="Five multiple-choice practice questions"
@@ -307,8 +304,8 @@ export function NotesView({
                   </label>
                   <select
                     id="quiz-note-select"
-                    value={quizTarget?.id ?? ''}
-                    onChange={(e) => setQuizSelectionId(e.target.value || null)}
+                    value={selectedStudyNote?.id ?? ''}
+                    onChange={(e) => setSelectedStudyNoteId(e.target.value || null)}
                     className="
                       w-full px-3 py-2 rounded-lg border text-sm
                       bg-white dark:bg-gray-800
@@ -317,7 +314,7 @@ export function NotesView({
                       focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent
                     "
                   >
-                    {explainOptions.map((n) => (
+                    {studyOptions.map((n) => (
                       <option key={n.id} value={n.id}>
                         {n.title}
                       </option>

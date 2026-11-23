@@ -109,6 +109,21 @@ export default function App() {
     if (filterSubjectId === id) setFilterSubjectId(null);
   }
 
+  // ── Jump to AI Tool in Notes view ──────────────────────────────────────
+  function handleSelectAITool(toolId: string) {
+    if (view !== 'notes') {
+      setFilterSubjectId(null);
+      setView('notes');
+    }
+    setTimeout(() => {
+      const el = document.getElementById(toolId);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.focus({ preventScroll: true });
+      }
+    }, view === 'notes' ? 0 : 50);
+  }
+
   // ── View switching resets subject filter ──────────────────────────────
   function handleNavigate(v: View) {
     if (v === 'notes') setFilterSubjectId(null);
@@ -137,6 +152,7 @@ export default function App() {
         onNavigate={handleNavigate}
         noteCount={notes.length}
         isOnline={isOnline}
+        onSelectAITool={handleSelectAITool}
       />
 
       {/* Main content */}

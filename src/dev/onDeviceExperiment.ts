@@ -310,11 +310,12 @@ export async function runFixedFieldExperiment(iterations = 1): Promise<Experimen
 const QUIZ_FIXED_FIELD_PROMPT = [
   'Create exactly 5 distinct multiple-choice study questions based on the note.',
   'Cover different concepts from the note and do not invent facts.',
-  'Write questions and options concisely.',
-  'Each question must have exactly 4 plausible options (option1, option2, option3, option4) and correctIndex.',
-  'correctIndex is zero-based: 0 for option1, 1 for option2, 2 for option3, 3 for option4. Index must be 0, 1, 2, or 3. Never use 4.',
+  'Write questions and choices concisely.',
+  'For each question provide: the question, the single factually correct answer, and 3 plausible but incorrect distractors (distractor1, distractor2, distractor3).',
+  'Ensure the distractors are distinct and non-overlapping. Never output duplicate options.',
+  'Never generate numeric answer indices or pointers.',
   'Reply strictly in JSON with keys q1 through q5, with nothing before or after it:',
-  '{"q1":{"question":"...","option1":"...","option2":"...","option3":"...","option4":"...","correctIndex":0},"q2":{...},"q3":{...},"q4":{...},"q5":{...}}',
+  '{"q1":{"question":"...","answer":"...","distractor1":"...","distractor2":"...","distractor3":"..."},"q2":{...},"q3":{...},"q4":{...},"q5":{...}}',
   `\n\nTitle: ${SAMPLE_NOTE.title}\n\nNote:\n${SAMPLE_NOTE.content}`,
 ].join(' ');
 
@@ -398,21 +399,21 @@ function probeQuizDiagnostics(text: string, err: unknown): {
           failureDetail = `${k}: question text missing/empty`;
           break;
         }
-        const opts = [q.option1, q.option2, q.option3, q.option4];
-        const emptyIdx = opts.findIndex((o) => typeof o !== 'string' || !o.trim());
-        if (emptyIdx !== -1) {
-          failureDetail = `${k}: option${emptyIdx + 1} missing/empty`;
+        const opts = [
+          { name: 'answer', val: q.answer },
+          { name: 'distractor1', val: q.distractor1 },
+          { name: 'distractor2', val: q.distractor2 },
+          { name: 'distractor3', val: q.distractor3 },
+        ];
+        const emptyOpt = opts.find((o) => typeof o.val !== 'string' || !o.val.trim());
+        if (emptyOpt) {
+          failureDetail = `${k}: ${emptyOpt.name} missing/empty`;
           break;
         }
-        const normOpts = opts.map((o) => String(o).toLowerCase().trim());
+        const normOpts = opts.map((o) => String(o.val).toLowerCase().trim());
         const dupOpt = normOpts.find((o, idx) => normOpts.indexOf(o) !== idx);
         if (dupOpt) {
           failureDetail = `${k}: duplicate option "${dupOpt}"`;
-          break;
-        }
-        const idx = q.correctIndex;
-        if (typeof idx !== 'number' || !Number.isInteger(idx) || idx < 0 || idx > 3) {
-          failureDetail = `${k}: invalid correctIndex (${String(idx)})`;
           break;
         }
       }

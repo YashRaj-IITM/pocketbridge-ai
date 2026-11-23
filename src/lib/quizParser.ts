@@ -21,22 +21,19 @@ export type QuizQuestion = {
 
 /**
  * Fixed-field JSON schema used for Chrome Gemini Nano grammar-guided decoding.
- * Explicitly requires q1 through q5, each with 4 options and integer correctIndex.
+ * Explicitly requires q1 through q5, each with a question, the correct answer,
+ * and three distractors. Eliminates model-generated numeric answer pointers.
  */
 export const FIXED_FIELD_QUIZ_QUESTION = {
   type: 'object',
   properties: {
     question: { type: 'string' },
-    option1: { type: 'string' },
-    option2: { type: 'string' },
-    option3: { type: 'string' },
-    option4: { type: 'string' },
-    correctIndex: {
-      type: 'integer',
-      enum: [0, 1, 2, 3],
-    },
+    answer: { type: 'string' },
+    distractor1: { type: 'string' },
+    distractor2: { type: 'string' },
+    distractor3: { type: 'string' },
   },
-  required: ['question', 'option1', 'option2', 'option3', 'option4', 'correctIndex'],
+  required: ['question', 'answer', 'distractor1', 'distractor2', 'distractor3'],
 };
 
 export const FIXED_FIELD_QUIZ_SCHEMA = {
@@ -172,6 +169,9 @@ export function parseJsonLoosely(raw: string): unknown {
 /**
  * Parses and validates the fixed-field { q1..q5 } shape produced by Gemini Nano
  * under FIXED_FIELD_QUIZ_SCHEMA.
+ * Expects { question, answer, distractor1, distractor2, distractor3 } per question.
+ * Constructs options as [answer, distractor1, distractor2, distractor3] with correctIndex = 0.
+ * Rejects missing fields, empty strings, and duplicate choices.
  */
 export function parseFixedFieldQuiz(record: Record<string, unknown>): QuizQuestion[] {
   const keys = ['q1', 'q2', 'q3', 'q4', 'q5'];
@@ -196,20 +196,25 @@ export function parseFixedFieldQuiz(record: Record<string, unknown>): QuizQuesti
     }
     seenQuestions.add(normQ);
 
-    // Options
-    const rawOptions = [qObj.option1, qObj.option2, qObj.option3, qObj.option4];
+    // Answer and Distractors
+    const rawOptions = [
+      { name: 'answer', val: qObj.answer },
+      { name: 'distractor1', val: qObj.distractor1 },
+      { name: 'distractor2', val: qObj.distractor2 },
+      { name: 'distractor3', val: qObj.distractor3 },
+    ];
     const options: string[] = [];
     const seenOptions = new Set<string>();
 
-    for (let optIdx = 0; optIdx < 4; optIdx++) {
-      const optVal = rawOptions[optIdx];
-      if (typeof optVal !== 'string' || !optVal.trim()) {
+    for (let optIdx = 0; optIdx < rawOptions.length; optIdx++) {
+      const { name, val } = rawOptions[optIdx];
+      if (typeof val !== 'string' || !val.trim()) {
         throw new QuizParseError(
           'EMPTY_TEXT',
-          `Question "${key}" option${optIdx + 1} is empty or missing.`,
+          `Question "${key}" ${name} is empty or missing.`,
         );
       }
-      const optText = optVal.trim();
+      const optText = val.trim();
       const normOpt = normalized(optText);
       if (seenOptions.has(normOpt)) {
         throw new QuizParseError(
@@ -221,20 +226,8 @@ export function parseFixedFieldQuiz(record: Record<string, unknown>): QuizQuesti
       options.push(optText);
     }
 
-    // correctIndex
-    const correctIndex = qObj.correctIndex;
-    if (
-      typeof correctIndex !== 'number' ||
-      !Number.isInteger(correctIndex) ||
-      correctIndex < 0 ||
-      correctIndex > 3
-    ) {
-      throw new QuizParseError(
-        'INVALID_INDEX',
-        `Question "${key}" has invalid correctIndex: ${String(correctIndex)}. Must be an integer between 0 and 3.`,
-      );
-    }
-
+    // Initial correctIndex is 0 (pointing to answer), which shuffleQuestions will later randomize
+    const correctIndex = 0;
     questions.push({ question, options, correctIndex });
   }
 

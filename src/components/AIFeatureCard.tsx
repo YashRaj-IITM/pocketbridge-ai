@@ -20,6 +20,8 @@ type AIFeatureCardAction = {
 };
 
 type AIFeatureCardProps = {
+  /** Optional HTML id for navigation anchors / focus targets. */
+  id?: string;
   icon: 'explain' | 'flashcards' | 'quiz';
   title: string;
   description: string;
@@ -70,6 +72,7 @@ function InferenceBadge({ source }: { source: InferenceSource }) {
 }
 
 export function AIFeatureCard({
+  id,
   icon,
   title,
   description,
@@ -81,10 +84,14 @@ export function AIFeatureCard({
   if (action) {
     return (
       <div
+        id={id}
+        tabIndex={id ? -1 : undefined}
         className="
           relative flex flex-col gap-3 p-5 rounded-xl border
           border-gray-200 dark:border-gray-700
           bg-white dark:bg-gray-900
+          focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent
+          transition-all
         "
       >
         <InferenceBadge source={inferenceSource ?? null} />
