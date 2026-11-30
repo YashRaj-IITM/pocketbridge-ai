@@ -8,7 +8,7 @@
  * reflects which inference path actually ran.
  */
 import type { ReactNode } from 'react';
-import { BookOpen, Layers, ClipboardCheck, RotateCcw, Cpu, Cloud, Check } from 'lucide-react';
+import { Lightbulb, Layers, ClipboardCheck, RotateCcw, Cpu, Cloud, Check } from 'lucide-react';
 import type { InferenceSource } from '../hooks/useExplainNote';
 
 type AIFeatureCardAction = {
@@ -46,7 +46,7 @@ type AIFeatureCardProps = {
 };
 
 const ICONS = {
-  explain: <BookOpen size={20} className="text-[#1F3A5F] dark:text-[#8FB0E0]" />,
+  explain: <Lightbulb size={20} className="text-[#1F3A5F] dark:text-[#8FB0E0]" />,
   flashcards: <Layers size={20} className="text-[#1F3A5F] dark:text-[#8FB0E0]" />,
   quiz: <ClipboardCheck size={20} className="text-[#1F3A5F] dark:text-[#8FB0E0]" />,
 };
@@ -54,7 +54,7 @@ const ICONS = {
 function InferenceBadge({ source, isSaved }: { source: InferenceSource; isSaved?: boolean }) {
   if (source === 'on-device') {
     return (
-      <span className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-200 border border-teal-200/80 dark:border-teal-800/80 shadow-2xs font-mono">
+      <span className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-200 border border-teal-200/80 dark:border-teal-800/80 shadow-2xs font-mono">
         <Cpu size={12} aria-hidden="true" />
         {isSaved ? 'Saved in browser · On-device' : 'On-device · Gemini Nano'}
       </span>
@@ -62,7 +62,7 @@ function InferenceBadge({ source, isSaved }: { source: InferenceSource; isSaved?
   }
   if (source === 'cloud') {
     return (
-      <span className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 shadow-2xs font-mono">
+      <span className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 shadow-2xs font-mono">
         <Cloud size={12} aria-hidden="true" />
         {isSaved ? 'Saved in browser · Cloud AI' : 'Cloud AI · Gemini'}
       </span>
@@ -70,7 +70,7 @@ function InferenceBadge({ source, isSaved }: { source: InferenceSource; isSaved?
   }
   if (isSaved) {
     return (
-      <span className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#F0EDE5] dark:bg-[#25282D] text-[#1F2328] dark:text-[#E8E6E1] border border-[#DDD8CD] dark:border-[#34373D] shadow-2xs">
+      <span className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#F0EDE5] dark:bg-[#25282D] text-[#1F2328] dark:text-[#E8E6E1] border border-[#DDD8CD] dark:border-[#34373D] shadow-2xs">
         <Check size={12} aria-hidden="true" />
         Saved in this browser
       </span>
@@ -78,7 +78,7 @@ function InferenceBadge({ source, isSaved }: { source: InferenceSource; isSaved?
   }
   // null = idle or checking path
   return (
-    <span className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-[#F0EDE5] dark:bg-[#25282D] text-[#5B6068] dark:text-[#A3A7AE] border border-[#DDD8CD] dark:border-[#34373D] shadow-2xs font-mono">
+    <span className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-[#F0EDE5] dark:bg-[#25282D] text-[#5B6068] dark:text-[#A3A7AE] border border-[#DDD8CD] dark:border-[#34373D] shadow-2xs font-mono">
       <Cpu size={12} aria-hidden="true" />
       Hybrid AI
     </span>

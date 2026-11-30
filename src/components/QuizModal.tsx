@@ -51,7 +51,7 @@ const UNAVAILABLE_COPY: Record<
 > = {
   unavailable: {
     heading: 'AI features unavailable',
-    body: 'Firebase AI Logic is not configured. Add Firebase credentials to .env.local to enable AI features, or use a supported browser with on-device AI.',
+    body: 'Firebase AI is not configured. Add Firebase API keys to .env.local for cloud AI, or use a supported browser with on-device Gemini Nano.',
   },
 };
 
@@ -567,7 +567,7 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
             <div>
               {/* Progress */}
               <div className="flex items-center justify-between mb-2">
-                <p className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                <p className="text-xs font-semibold text-[#5B6068] dark:text-[#A3A7AE]">
                   Question {index + 1} of {total}
                 </p>
               </div>
@@ -795,7 +795,7 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
 
               {/* Detailed Breakdown List */}
               <div className="space-y-2 pt-1">
-                <h4 className="text-xs font-semibold uppercase tracking-wider text-[#5B6068] dark:text-[#A3A7AE] px-1">
+                <h4 className="text-xs font-semibold text-[#5B6068] dark:text-[#A3A7AE] px-1">
                   Question Breakdown
                 </h4>
                 <ol className="space-y-2.5">
@@ -864,7 +864,7 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
                 >
                   <ArrowLeft size={14} /> Back to results
                 </button>
-                <span className="text-xs font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                <span className="text-xs font-semibold text-amber-700 dark:text-amber-400">
                   {missedQuestions.length} missed {missedQuestions.length === 1 ? 'question' : 'questions'}
                 </span>
               </div>
@@ -885,7 +885,7 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
                       className="p-4 sm:p-5 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-2xs space-y-3"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold uppercase tracking-wider bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-[#F0EDE5] dark:bg-[#25282D] text-[#5B6068] dark:text-[#A3A7AE] border border-[#DDD8CD] dark:border-[#34373D]">
                           Question {m.questionIndex + 1} of {total}
                         </span>
                       </div>
@@ -900,7 +900,7 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
                         <div className="flex items-start gap-2.5 p-3 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50/80 dark:bg-rose-950/30 text-rose-900 dark:text-rose-200">
                           <X size={15} className="shrink-0 mt-0.5 text-rose-600 dark:text-rose-400 stroke-[2.5]" />
                           <div className="min-w-0">
-                            <span className="block text-xs font-semibold uppercase tracking-wider text-rose-700 dark:text-rose-400 mb-0.5">
+                            <span className="block text-xs font-semibold text-rose-700 dark:text-rose-400 mb-0.5">
                               Your answer
                             </span>
                             <span className="break-words font-medium">
@@ -913,7 +913,7 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
                         <div className="flex items-start gap-2.5 p-3 rounded-lg border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/80 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-200">
                           <Check size={15} className="shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400 stroke-[2.5]" />
                           <div className="min-w-0">
-                            <span className="block text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 mb-0.5">
+                            <span className="block text-xs font-semibold text-emerald-700 dark:text-emerald-400 mb-0.5">
                               Correct answer
                             </span>
                             <span className="break-words font-medium">
@@ -969,7 +969,7 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
                 >
                   <ArrowLeft size={14} /> Back to review
                 </button>
-                <span className="text-xs font-semibold uppercase tracking-wider text-[#1F3A5F] dark:text-[#8FB0E0]">
+                <span className="text-xs font-semibold text-[#1F3A5F] dark:text-[#8FB0E0]">
                   Practice {retryIndex + 1} of {missedQuestions.length}
                 </span>
               </div>

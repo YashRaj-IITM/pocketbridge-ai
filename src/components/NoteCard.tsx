@@ -56,7 +56,7 @@ export function NoteCard({
       }}
       className={`
         group relative flex flex-col
-        rounded-xl border p-4 sm:p-5 gap-3
+        rounded-xl border p-4 gap-2.5 sm:gap-3
         bg-[#FCFBF8] dark:bg-[#1E2024]
         transition-all duration-200
         focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2F5D9E] dark:focus-visible:ring-[#A6C0E8]
@@ -71,7 +71,7 @@ export function NoteCard({
       {/* Top right badges: Pin + Study Selection Indicator */}
       <div className="absolute top-3 right-3 flex items-center gap-1.5">
         {isSelectedForStudy && (
-          <span className="inline-flex items-center gap-1 text-[10px] font-semibold tracking-wider uppercase text-[#1F3A5F] dark:text-[#8FB0E0] bg-[#E1E6ED] dark:bg-[#283345] px-2 py-0.5 rounded-md border border-[#1F3A5F]/20 dark:border-[#8FB0E0]/30 shadow-2xs">
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#1F3A5F] dark:text-[#8FB0E0] bg-[#E1E6ED] dark:bg-[#283345] px-2 py-0.5 rounded-md border border-[#1F3A5F]/20 dark:border-[#8FB0E0]/30 shadow-2xs">
             Active Study
           </span>
         )}
@@ -79,9 +79,9 @@ export function NoteCard({
           <span
             aria-label="Pinned note"
             title="Pinned to top"
-            className="inline-flex items-center gap-1 text-[10px] font-semibold tracking-wider uppercase text-[#1F3A5F] dark:text-[#8FB0E0] bg-[#F0EDE5] dark:bg-[#25282D] px-1.5 py-0.5 rounded-md border border-[#DDD8CD] dark:border-[#34373D]"
+            className="inline-flex items-center gap-1 text-xs font-medium text-[#1F3A5F] dark:text-[#8FB0E0] bg-[#F0EDE5] dark:bg-[#25282D] px-1.5 py-0.5 rounded-md border border-[#DDD8CD] dark:border-[#34373D]"
           >
-            <Pin size={11} className="fill-[#1F3A5F]/20 dark:fill-[#8FB0E0]/20" aria-hidden="true" />
+            <Pin size={12} className="fill-[#1F3A5F]/20 dark:fill-[#8FB0E0]/20" aria-hidden="true" />
             <span className="hidden sm:inline">Pinned</span>
           </span>
         )}
@@ -100,9 +100,9 @@ export function NoteCard({
         {note.title}
       </h3>
 
-      {/* Preview */}
+      {/* Preview - tightened to 2 lines for balanced scholarly proportion */}
       {preview && (
-        <p className="text-xs sm:text-sm text-[#4B5563] dark:text-[#B4B8BF] line-clamp-3 leading-relaxed flex-1">
+        <p className="text-xs sm:text-sm text-[#4B5563] dark:text-[#B4B8BF] line-clamp-2 leading-relaxed flex-1">
           {preview}
         </p>
       )}
@@ -113,14 +113,14 @@ export function NoteCard({
           {note.tags.slice(0, 4).map((tag) => (
             <span
               key={tag}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] bg-[#F0EDE5] dark:bg-[#25282D] text-[#4B5563] dark:text-[#B4B8BF] border border-[#DDD8CD] dark:border-[#34373D]"
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs bg-[#F0EDE5] dark:bg-[#25282D] text-[#4B5563] dark:text-[#B4B8BF] border border-[#DDD8CD] dark:border-[#34373D]"
             >
-              <Tag size={9} />
+              <Tag size={10} />
               {tag}
             </span>
           ))}
           {note.tags.length > 4 && (
-            <span className="text-[11px] text-[#4B5563] dark:text-[#B4B8BF] font-medium">
+            <span className="text-xs text-[#4B5563] dark:text-[#B4B8BF] font-medium">
               +{note.tags.length - 4}
             </span>
           )}

@@ -47,7 +47,7 @@ const UNAVAILABLE_COPY: Record<
 > = {
   unavailable: {
     heading: 'AI features unavailable',
-    body: 'Firebase AI Logic is not configured. Add Firebase credentials to .env.local to enable AI features, or use a supported browser with on-device AI.',
+    body: 'Firebase AI is not configured. Add Firebase API keys to .env.local for cloud AI, or use a supported browser with on-device Gemini Nano.',
   },
 };
 
@@ -306,7 +306,7 @@ export function FlashcardsModal({ note, onClose }: FlashcardsModalProps) {
                     className={`${FACE_BASE} bg-[#FCFBF8] dark:bg-[#1E2024] border-[#DDD8CD] dark:border-[#34373D] shadow-xs rounded-2xl flex flex-col justify-between`}
                     style={{ backfaceVisibility: 'hidden' }}
                   >
-                    <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-[#5B6068] dark:text-[#A3A7AE] pb-2">
+                    <div className="flex items-center justify-between text-xs font-semibold text-[#5B6068] dark:text-[#A3A7AE] pb-2">
                       <span>Question</span>
                       <span className="font-mono tabular-nums">Card {index + 1} of {total}</span>
                     </div>
@@ -317,7 +317,7 @@ export function FlashcardsModal({ note, onClose }: FlashcardsModalProps) {
                       </p>
                     </div>
 
-                    <div className="pt-2 text-center text-[11px] font-medium text-[#5B6068] dark:text-[#A3A7AE] flex items-center justify-center gap-1.5">
+                    <div className="pt-2 text-center text-xs font-medium text-[#5B6068] dark:text-[#A3A7AE] flex items-center justify-center gap-1.5">
                       <RotateCw size={12} aria-hidden="true" />
                       <span>Click or press Space to flip</span>
                     </div>
@@ -328,7 +328,7 @@ export function FlashcardsModal({ note, onClose }: FlashcardsModalProps) {
                     className={`${FACE_BASE} bg-[#F0EDE5] dark:bg-[#25282D] border-[#DDD8CD] dark:border-[#34373D] shadow-xs rounded-2xl flex flex-col justify-between`}
                     style={{ backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' }}
                   >
-                    <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-[#1F3A5F] dark:text-[#8FB0E0] pb-2">
+                    <div className="flex items-center justify-between text-xs font-semibold text-[#1F3A5F] dark:text-[#8FB0E0] pb-2">
                       <span>Answer</span>
                       <span className="font-mono tabular-nums">Card {index + 1} of {total}</span>
                     </div>
@@ -339,7 +339,7 @@ export function FlashcardsModal({ note, onClose }: FlashcardsModalProps) {
                       </p>
                     </div>
 
-                    <div className="pt-2 text-center text-[11px] font-medium text-[#1F3A5F] dark:text-[#8FB0E0] flex items-center justify-center gap-1.5">
+                    <div className="pt-2 text-center text-xs font-medium text-[#1F3A5F] dark:text-[#8FB0E0] flex items-center justify-center gap-1.5">
                       <RotateCw size={12} aria-hidden="true" />
                       <span>Click or press Space to flip back</span>
                     </div>

@@ -13,11 +13,11 @@ import {
   Plus,
   FileText,
   Search,
-  BookOpen,
   Layers,
   ClipboardCheck,
   RotateCcw,
   Check,
+  Lightbulb,
 } from 'lucide-react';
 import { NoteCard } from '../components/NoteCard';
 import { NoteEditor } from '../components/NoteEditor';
@@ -39,6 +39,13 @@ type NotesViewProps = {
   onUpdateNote: (id: string, changes: Partial<Pick<Note, 'title' | 'content' | 'subjectId' | 'tags' | 'isPinned'>>) => void;
   onDeleteNote: (id: string) => void;
   onTogglePin: (id: string) => void;
+  activeStudyNoteId?: string | null;
+  onSelectStudyNote?: (id: string) => void;
+  onOpenStudyModal?: (modal: {
+    type: 'explain' | 'flashcards' | 'quiz';
+    note: Note;
+    mode?: 'normal' | 'review';
+  }) => void;
 };
 
 export function NotesView({
@@ -50,11 +57,14 @@ export function NotesView({
   onUpdateNote,
   onDeleteNote,
   onTogglePin,
+  activeStudyNoteId,
+  onSelectStudyNote,
+  onOpenStudyModal,
 }: NotesViewProps) {
   const [showEditor, setShowEditor] = useState(false);
   const [editingNote, setEditingNote] = useState<Note | null>(null);
   const [deletingNote, setDeletingNote] = useState<Note | null>(null);
-  const [selectedStudyNoteId, setSelectedStudyNoteId] = useState<string | null>(null);
+  const [internalSelectedNoteId, setInternalSelectedNoteId] = useState<string | null>(null);
   const [explainingNote, setExplainingNote] = useState<Note | null>(null);
   const [flashcardsNote, setFlashcardsNote] = useState<Note | null>(null);
   const [quizNote, setQuizNote] = useState<Note | null>(null);
@@ -72,7 +82,8 @@ export function NotesView({
   // Pinned first, then unpinned. If the chosen note was deleted or filtered out,
   // falls back to the first visible note.
   const studyOptions = [...pinned, ...unpinned];
-  const selectedStudyNote = resolveSelectedStudyNote(studyOptions, selectedStudyNoteId);
+  const effectiveSelectedNoteId = activeStudyNoteId ?? internalSelectedNoteId;
+  const selectedStudyNote = resolveSelectedStudyNote(studyOptions, effectiveSelectedNoteId);
 
   // Read saved study material for the selected note
   const savedMaterial = selectedStudyNote ? getStudyMaterialForNote(selectedStudyNote.id) : null;
@@ -100,32 +111,81 @@ export function NotesView({
   const flashcardsTarget = selectedStudyNote;
   const quizTarget = selectedStudyNote;
 
+  // Contextual primary recommendation based on study progression:
+  // 1. If no explanation saved: start with Explain Concept (primary)
+  // 2. If explanation saved, but flashcards not saved: Create Flashcards (primary)
+  // 3. If flashcards saved, but quiz not taken: Practise Quiz (primary)
+  // 4. If quiz taken and mistakes exist: Review Mistakes (primary)
+  // 5. If everything completed: View Explanation (primary)
+  const primaryAction: 'explain' | 'flashcards' | 'quiz' | 'mistakes' =
+    !hasSavedExplain ? 'explain'
+    : !hasSavedFlashcards ? 'flashcards'
+    : !hasSavedQuiz ? 'quiz'
+    : quizMistakes > 0 ? 'mistakes'
+    : 'explain';
+
+  const primaryBtnClass = `
+    flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold
+    bg-[#1F3A5F] hover:bg-[#162C48] text-white
+    dark:bg-[#8FB0E0] dark:hover:bg-[#A6C0E8] dark:text-[#101418]
+    disabled:opacity-50 disabled:cursor-not-allowed
+    transition-colors shadow-2xs min-h-[42px]
+    focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2F5D9E] dark:focus-visible:ring-[#A6C0E8]
+  `;
+
+  const secondaryBtnClass = `
+    flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold
+    border border-[#DDD8CD] dark:border-[#34373D]
+    bg-[#FCFBF8] dark:bg-[#1E2024]
+    text-[#1F2328] dark:text-[#E8E6E1]
+    hover:bg-[#F0EDE5] dark:hover:bg-[#25282D]
+    disabled:opacity-50 disabled:cursor-not-allowed
+    transition-colors shadow-2xs min-h-[42px]
+    focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2F5D9E] dark:focus-visible:ring-[#A6C0E8]
+  `;
+
   function subjectOf(note: Note) {
     return subjects.find((s) => s.id === note.subjectId);
   }
 
   function handleExplain() {
     // Ignore repeat clicks while an explanation is already open/generating.
-    if (!explainTarget || explainingNote) return;
-    setExplainingNote(explainTarget);
+    if (!explainTarget) return;
+    if (onOpenStudyModal) {
+      onOpenStudyModal({ type: 'explain', note: explainTarget });
+    } else if (!explainingNote) {
+      setExplainingNote(explainTarget);
+    }
   }
 
   function handleFlashcards() {
     // Ignore repeat clicks while flashcards are already open/generating.
-    if (!flashcardsTarget || flashcardsNote) return;
-    setFlashcardsNote(flashcardsTarget);
+    if (!flashcardsTarget) return;
+    if (onOpenStudyModal) {
+      onOpenStudyModal({ type: 'flashcards', note: flashcardsTarget });
+    } else if (!flashcardsNote) {
+      setFlashcardsNote(flashcardsTarget);
+    }
   }
 
   function handleQuiz() {
-    if (!quizTarget || quizNote) return;
-    setQuizInitialMode('normal');
-    setQuizNote(quizTarget);
+    if (!quizTarget) return;
+    if (onOpenStudyModal) {
+      onOpenStudyModal({ type: 'quiz', note: quizTarget, mode: 'normal' });
+    } else if (!quizNote) {
+      setQuizInitialMode('normal');
+      setQuizNote(quizTarget);
+    }
   }
 
   function handleReviewMistakes() {
-    if (!quizTarget || quizNote) return;
-    setQuizInitialMode('review');
-    setQuizNote(quizTarget);
+    if (!quizTarget) return;
+    if (onOpenStudyModal) {
+      onOpenStudyModal({ type: 'quiz', note: quizTarget, mode: 'review' });
+    } else if (!quizNote) {
+      setQuizInitialMode('review');
+      setQuizNote(quizTarget);
+    }
   }
 
   return (
@@ -214,19 +274,19 @@ export function NotesView({
           >
             {/* Context bar: active note title, subject badge & fast note switcher */}
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-              <div className="min-w-0">
+              <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[#1F3A5F] dark:text-[#8FB0E0] font-mono">
+                  <span className="text-xs font-semibold text-[#1F3A5F] dark:text-[#8FB0E0]">
                     Active Study Note
                   </span>
-                  {subjectOf(selectedStudyNote) && (
+                  {!subject && subjectOf(selectedStudyNote) && (
                     <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-md bg-[#F0EDE5] dark:bg-[#25282D] text-[#5B6068] dark:text-[#A3A7AE] border border-[#DDD8CD] dark:border-[#34373D]">
                       <span aria-hidden="true">{subjectOf(selectedStudyNote)?.icon}</span>
                       {subjectOf(selectedStudyNote)?.name}
                     </span>
                   )}
                   <span className="text-xs text-[#5B6068] dark:text-[#A3A7AE] hidden sm:inline">
-                    · Click any note below or use switcher
+                    · Select a note below or use switcher
                   </span>
                 </div>
                 <h2
@@ -238,16 +298,20 @@ export function NotesView({
               </div>
 
               {/* Fast switcher to change active study note without scrolling */}
-              <div className="shrink-0 w-full sm:w-auto">
+              <div className="shrink-0 w-full sm:w-auto max-w-full">
                 <label htmlFor="active-note-select" className="sr-only">
                   Switch active study note
                 </label>
                 <select
                   id="active-note-select"
                   value={selectedStudyNote.id}
-                  onChange={(e) => setSelectedStudyNoteId(e.target.value || null)}
+                  onChange={(e) => {
+                    const nextId = e.target.value || null;
+                    if (nextId) onSelectStudyNote?.(nextId);
+                    setInternalSelectedNoteId(nextId);
+                  }}
                   className="
-                    w-full sm:w-64 px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-medium
+                    w-full sm:w-72 max-w-full px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-medium truncate
                     bg-[#F7F5F0] dark:bg-[#16171A]
                     text-[#1F2328] dark:text-[#E8E6E1]
                     border-[#DDD8CD] dark:border-[#34373D]
@@ -263,10 +327,10 @@ export function NotesView({
               </div>
             </div>
 
-            {/* Saved artifact status pills */}
+            {/* Saved study materials pills */}
             {(hasSavedExplain || hasSavedFlashcards || hasSavedQuiz) && (
               <div className="flex items-center gap-2 flex-wrap pt-1 border-t border-[#F0EDE5] dark:border-[#2A2D33]">
-                <span className="text-[11px] font-semibold text-[#5B6068] dark:text-[#A3A7AE] uppercase tracking-wider">
+                <span className="text-xs font-semibold text-[#5B6068] dark:text-[#A3A7AE]">
                   Saved:
                 </span>
                 {hasSavedExplain && (
@@ -290,23 +354,16 @@ export function NotesView({
               </div>
             )}
 
-            {/* Horizontal AI action group */}
+            {/* Horizontal AI action group with contextual hierarchy */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 pt-0.5">
               <button
                 id="ai-card-explain"
                 type="button"
                 onClick={handleExplain}
                 disabled={!explainTarget || explainingNote !== null}
-                className="
-                  flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold
-                  bg-[#1F3A5F] hover:bg-[#162C48] text-white
-                  dark:bg-[#8FB0E0] dark:hover:bg-[#A6C0E8] dark:text-[#101418]
-                  disabled:opacity-50 disabled:cursor-not-allowed
-                  transition-colors shadow-2xs min-h-[42px]
-                  focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2F5D9E] dark:focus-visible:ring-[#A6C0E8]
-                "
+                className={primaryAction === 'explain' ? primaryBtnClass : secondaryBtnClass}
               >
-                <BookOpen size={16} aria-hidden="true" />
+                <Lightbulb size={16} aria-hidden="true" />
                 <span>{hasSavedExplain ? 'View Explanation' : 'Explain Concept'}</span>
               </button>
 
@@ -315,14 +372,7 @@ export function NotesView({
                 type="button"
                 onClick={handleFlashcards}
                 disabled={!flashcardsTarget || flashcardsNote !== null}
-                className="
-                  flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold
-                  bg-[#1F3A5F] hover:bg-[#162C48] text-white
-                  dark:bg-[#8FB0E0] dark:hover:bg-[#A6C0E8] dark:text-[#101418]
-                  disabled:opacity-50 disabled:cursor-not-allowed
-                  transition-colors shadow-2xs min-h-[42px]
-                  focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2F5D9E] dark:focus-visible:ring-[#A6C0E8]
-                "
+                className={primaryAction === 'flashcards' ? primaryBtnClass : secondaryBtnClass}
               >
                 <Layers size={16} aria-hidden="true" />
                 <span>{hasSavedFlashcards ? 'Review Flashcards' : 'Create Flashcards'}</span>
@@ -334,14 +384,7 @@ export function NotesView({
                   type="button"
                   onClick={handleQuiz}
                   disabled={!quizTarget || quizNote !== null}
-                  className="
-                    flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold
-                    bg-[#1F3A5F] hover:bg-[#162C48] text-white
-                    dark:bg-[#8FB0E0] dark:hover:bg-[#A6C0E8] dark:text-[#101418]
-                    disabled:opacity-50 disabled:cursor-not-allowed
-                    transition-colors shadow-2xs min-h-[42px]
-                    focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2F5D9E] dark:focus-visible:ring-[#A6C0E8]
-                  "
+                  className={`${primaryAction === 'quiz' ? primaryBtnClass : secondaryBtnClass} flex-1`}
                 >
                   <ClipboardCheck size={16} aria-hidden="true" />
                   <span>{hasSavedQuiz ? 'Retake Quiz' : 'Practise Quiz'}</span>
@@ -353,13 +396,16 @@ export function NotesView({
                     onClick={handleReviewMistakes}
                     disabled={!quizTarget || quizNote !== null}
                     title="Review missed questions from last quiz"
-                    className="
-                      flex items-center justify-center gap-1 px-2.5 py-2.5 rounded-lg text-xs font-semibold
-                      bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/60
-                      text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700
-                      transition-colors shadow-2xs min-h-[42px] shrink-0
+                    aria-label={`Review ${quizMistakes} missed question${quizMistakes !== 1 ? 's' : ''}`}
+                    className={`
+                      flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg text-xs font-semibold
+                      ${primaryAction === 'mistakes'
+                        ? 'bg-amber-600 hover:bg-amber-700 text-white dark:bg-amber-400 dark:hover:bg-amber-300 dark:text-amber-950 shadow-2xs'
+                        : 'bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700'
+                      }
+                      transition-colors min-h-[42px] shrink-0
                       focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500
-                    "
+                    `}
                   >
                     <RotateCcw size={13} aria-hidden="true" />
                     <span>Mistakes ({quizMistakes})</span>
@@ -381,7 +427,7 @@ export function NotesView({
             <div className="flex items-center justify-between">
               <h2
                 id="notes-library-heading"
-                className="text-xs font-semibold uppercase tracking-wider text-[#5B6068] dark:text-[#A3A7AE]"
+                className="text-xs font-semibold text-[#5B6068] dark:text-[#A3A7AE]"
               >
                 {pinned.length > 0
                   ? `Notes (${displayNotes.length} · ${pinned.length} pinned)`
@@ -399,7 +445,10 @@ export function NotesView({
                   note={note}
                   subject={subjectOf(note)}
                   isSelectedForStudy={selectedStudyNote?.id === note.id}
-                  onSelectForStudy={() => setSelectedStudyNoteId(note.id)}
+                  onSelectForStudy={() => {
+                    onSelectStudyNote?.(note.id);
+                    setInternalSelectedNoteId(note.id);
+                  }}
                   onEdit={() => { setEditingNote(note); setShowEditor(true); }}
                   onDelete={() => setDeletingNote(note)}
                   onTogglePin={() => onTogglePin(note.id)}
@@ -435,21 +484,22 @@ export function NotesView({
         />
       )}
 
-      {explainingNote && (
+      {/* Modals: local fallback when root modal dispatcher is not supplied */}
+      {!onOpenStudyModal && explainingNote && (
         <ExplainModal
           note={explainingNote}
           onClose={() => setExplainingNote(null)}
         />
       )}
 
-      {flashcardsNote && (
+      {!onOpenStudyModal && flashcardsNote && (
         <FlashcardsModal
           note={flashcardsNote}
           onClose={() => setFlashcardsNote(null)}
         />
       )}
 
-      {quizNote && (
+      {!onOpenStudyModal && quizNote && (
         <QuizModal
           note={quizNote}
           initialMode={quizInitialMode}

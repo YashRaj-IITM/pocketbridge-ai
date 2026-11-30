@@ -172,12 +172,12 @@ Follow these steps to evaluate the end-to-end learning loop:
 
 ## Automated Verification Suite
 
-PocketBridge AI maintains a comprehensive automated testing suite with **101 unit, integration, and regression tests** verifying all core study logic, schema parsers, lifecycle safety, and storage contracts:
+PocketBridge AI maintains a comprehensive automated testing suite with **108 unit, integration, and regression tests** verifying all core study logic, schema parsers, lifecycle safety, storage contracts, and cross-view study tool dispatch:
 
 ```bash
 # Run automated test suite
 npm test
-# Result: 101 tests passing across 8 suites (0 failures, 0 skipped, ~300ms)
+# Result: 108 tests passing across 9 suites (0 failures, 0 skipped, ~350ms)
 
 # Run TypeScript type check
 npx tsc -b
@@ -185,11 +185,11 @@ npx tsc -b
 
 # Run linter
 npm run lint
-# Result: 0 warnings, 0 errors across 50 files (oxlint)
+# Result: 0 warnings, 0 errors across 52 files (oxlint)
 
 # Run production build
 npm run build
-# Result: Clean build in ~240ms (dist/ bundle ready for production)
+# Result: Clean build in ~280ms (dist/ bundle ready for production)
 ```
 
 ### Test Suite Structure:
@@ -199,6 +199,7 @@ npm run build
 - `tests/theme.test.ts` (10 tests): Light/Dark/System theme preferences, storage persistence, custom window events, and class mutual exclusivity.
 - `tests/formatNotePreview.test.ts` (10 tests): Safe markdown cleaning (stripping `#`, `*`, code fences, math) and word-boundary truncation without trailing punctuation.
 - `tests/review.test.ts` (8 tests): Missed question extraction, deterministic re-scoring, in-progress answer state tracking, and progress protection.
+- `tests/sidebarStudyTools.test.ts` (7 tests): Cross-view study tool activation, pinned-first active note resolution, empty note fallback, and modal dispatch across all views.
 - `tests/cancellation.test.ts` (6 tests): AbortController propagation, suppression of unhandled rejections, prevention of late state updates, and storage write isolation after user cancellation.
 - `tests/noteSelection.test.ts` (6 tests): Note selection resolver, fallback order, and active study note isolation across notes.
 
@@ -234,7 +235,7 @@ All development for PocketBridge AI was conducted during the official **Google #
 - **Nov 23, 2026 (`789c926`, `c042759`, `a242d18`):** Schema stabilization with fixed-field structured output for Gemini Nano, quiz answer key integrity, Firebase Hosting deployment, and App Check integration.
 - **Nov 23, 2026 (`c88f077`, `e082d11`):** Persistent study materials architecture (`pb_study_materials_v1`), zero-AI Mistake Review flow, and Leave Quiz progress safeguard.
 - **Nov 24, 2026 (`992335e`):** Quiet Academic Precision v2 UI polish, active study selection banner, end-to-end cancellation safety hardening, and mobile touch target ergonomics.
-- **Nov 30, 2026 (`397e326`–`e86adba`):** Ink on Paper design identity, independent UX review integration, quick header appearance popover, 101 automated tests, Active Academic Workspace top layout, consolidated 3-section settings, clean note preview formatting, and tactile microinteractions.
+- **Nov 30, 2026 (`397e326`–`468f6da`):** Ink on Paper design identity, independent UX review integration, quick header appearance popover, 108 automated tests, Active Academic Workspace top layout, cross-view sidebar study tool activation, compact responsive 2-column settings, clean note preview formatting, and tactile microinteractions.
 
 ---
 

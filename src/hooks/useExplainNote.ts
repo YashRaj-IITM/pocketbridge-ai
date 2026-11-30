@@ -92,7 +92,7 @@ async function generateExplanation(
       status: 'unavailable',
       explanation: null,
       errorMessage:
-        'Firebase AI Logic is not configured. Add Firebase credentials to .env.local to enable AI features.',
+        'Firebase AI is not configured. Add Firebase API keys to .env.local to enable AI features.',
       source: null,
     };
   }

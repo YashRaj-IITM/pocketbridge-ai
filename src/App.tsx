@@ -11,6 +11,9 @@ import { useState, useEffect, useMemo } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { MobileNav } from './components/MobileNav';
 import { ErrorBanner } from './components/ErrorBanner';
+import { ExplainModal } from './components/ExplainModal';
+import { FlashcardsModal } from './components/FlashcardsModal';
+import { QuizModal } from './components/QuizModal';
 import { NotesView } from './views/NotesView';
 import { SubjectsView } from './views/SubjectsView';
 import { SearchView } from './views/SearchView';
@@ -20,6 +23,11 @@ import { useSubjects } from './hooks/useSubjects';
 import { useTheme } from './hooks/useTheme';
 import { buildDefaultSubjects, buildWelcomeNote } from './lib/defaultData';
 import { saveNotes, saveSubjects, getNotes, getSubjects } from './lib/storage';
+import {
+  resolveSidebarStudyToolAction,
+  type StudyToolType,
+  type SidebarStudyModal,
+} from './lib/sidebarStudyTools';
 import type { View } from './types';
 
 export default function App() {
@@ -48,6 +56,8 @@ export default function App() {
 
   const [view, setView] = useState<View>('notes');
   const [filterSubjectId, setFilterSubjectId] = useState<string | null>(null);
+  const [activeStudyNoteId, setActiveStudyNoteId] = useState<string | null>(null);
+  const [activeStudyModal, setActiveStudyModal] = useState<SidebarStudyModal | null>(null);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
 
   // ── Track online status ────────────────────────────────────────────────
@@ -111,19 +121,25 @@ export default function App() {
     if (filterSubjectId === id) setFilterSubjectId(null);
   }
 
-  // ── Jump to AI Tool in Notes view ──────────────────────────────────────
-  function handleSelectAITool(toolId: string) {
-    if (view !== 'notes') {
+  // ── Jump to AI Study Tool across any view ────────────────────────────
+  function handleSelectAITool(toolType: StudyToolType) {
+    const result = resolveSidebarStudyToolAction({
+      toolType,
+      currentView: view,
+      notes,
+      selectedNoteId: activeStudyNoteId,
+      filterSubjectId,
+    });
+
+    if (result.clearFilter && filterSubjectId !== null) {
       setFilterSubjectId(null);
-      setView('notes');
     }
-    setTimeout(() => {
-      const el = document.getElementById(toolId);
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        el.focus({ preventScroll: true });
-      }
-    }, view === 'notes' ? 0 : 50);
+    if (view !== result.targetView) {
+      setView(result.targetView);
+    }
+    if (result.modal) {
+      setActiveStudyModal(result.modal);
+    }
   }
 
   // ── View switching resets subject filter ──────────────────────────────
@@ -171,6 +187,9 @@ export default function App() {
             onUpdateNote={updateNote}
             onDeleteNote={deleteNote}
             onTogglePin={togglePin}
+            activeStudyNoteId={activeStudyNoteId}
+            onSelectStudyNote={setActiveStudyNoteId}
+            onOpenStudyModal={setActiveStudyModal}
           />
         )}
 
@@ -209,6 +228,29 @@ export default function App() {
 
       {/* Spacer for mobile nav on small screens */}
       <div className="md:hidden h-16" aria-hidden="true" />
+
+      {/* Global study modals triggered from any view via sidebar or active workspace */}
+      {activeStudyModal?.type === 'explain' && (
+        <ExplainModal
+          note={activeStudyModal.note}
+          onClose={() => setActiveStudyModal(null)}
+        />
+      )}
+
+      {activeStudyModal?.type === 'flashcards' && (
+        <FlashcardsModal
+          note={activeStudyModal.note}
+          onClose={() => setActiveStudyModal(null)}
+        />
+      )}
+
+      {activeStudyModal?.type === 'quiz' && (
+        <QuizModal
+          note={activeStudyModal.note}
+          initialMode={activeStudyModal.mode ?? 'normal'}
+          onClose={() => setActiveStudyModal(null)}
+        />
+      )}
     </div>
   );
 }

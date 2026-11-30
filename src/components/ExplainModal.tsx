@@ -8,7 +8,7 @@
  */
 import { useEffect, useId, useRef, useMemo, useState } from 'react';
 import type { KeyboardEvent, MouseEvent } from 'react';
-import { BookOpen, X, Loader2, RefreshCw, AlertTriangle, Info, Cpu, Cloud, Check } from 'lucide-react';
+import { Lightbulb, X, Loader2, RefreshCw, AlertTriangle, Info, Cpu, Cloud, Check } from 'lucide-react';
 import { useExplainNote } from '../hooks/useExplainNote';
 import type { ExplainStatus, InferenceSource } from '../hooks/useExplainNote';
 import type { Note } from '../types';
@@ -29,7 +29,7 @@ const UNAVAILABLE_COPY: Record<
 > = {
   unavailable: {
     heading: 'AI features unavailable',
-    body: 'Firebase AI Logic is not configured. Add Firebase credentials to .env.local to enable AI features, or use a supported browser with on-device AI.',
+    body: 'Firebase AI is not configured. Add Firebase API keys to .env.local for cloud AI, or use a supported browser with on-device Gemini Nano.',
   },
 };
 
@@ -202,7 +202,7 @@ export function ExplainModal({ note, onClose }: ExplainModalProps) {
         <div className="flex items-start justify-between gap-4 px-5 sm:px-6 py-4 sm:py-5 border-b border-[#DDD8CD] dark:border-[#34373D]">
           <div className="flex items-start gap-3 min-w-0">
             <div className="w-10 h-10 shrink-0 rounded-xl bg-[#F0EDE5] dark:bg-[#25282D] border border-[#DDD8CD] dark:border-[#34373D] flex items-center justify-center">
-              <BookOpen size={20} className="text-[#1F3A5F] dark:text-[#8FB0E0]" aria-hidden="true" />
+              <Lightbulb size={20} className="text-[#1F3A5F] dark:text-[#8FB0E0]" aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <h2

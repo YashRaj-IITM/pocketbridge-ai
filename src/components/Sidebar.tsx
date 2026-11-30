@@ -10,15 +10,17 @@ import {
   WifiOff,
   Layers,
   ClipboardCheck,
+  Lightbulb,
 } from 'lucide-react';
 import type { View } from '../types';
+import type { StudyToolType } from '../lib/sidebarStudyTools';
 
 type SidebarProps = {
   view: View;
   onNavigate: (v: View) => void;
   noteCount: number;
   isOnline: boolean;
-  onSelectAITool?: (toolId: string) => void;
+  onSelectAITool?: (toolType: StudyToolType) => void;
 };
 
 type NavItem = {
@@ -97,7 +99,7 @@ export function Sidebar({
 
         {/* AI Divider */}
         <div className="pt-5 pb-2 px-3">
-          <span className="text-[11px] font-semibold text-[#5B6068] dark:text-[#A3A7AE] uppercase tracking-wider">
+          <span className="text-xs font-semibold text-[#5B6068] dark:text-[#A3A7AE]">
             Study Tools
           </span>
         </div>
@@ -105,19 +107,22 @@ export function Sidebar({
         {/* AI features */}
         {[
           {
-            id: 'ai-card-explain',
+            id: 'sidebar-ai-explain',
+            toolType: 'explain' as const,
             label: 'Explain',
             desc: 'Concept explanations',
-            icon: <BookOpen size={16} className="shrink-0 text-[#1F3A5F] dark:text-[#8FB0E0]" />,
+            icon: <Lightbulb size={16} className="shrink-0 text-[#1F3A5F] dark:text-[#8FB0E0]" />,
           },
           {
-            id: 'ai-card-flashcards',
+            id: 'sidebar-ai-flashcards',
+            toolType: 'flashcards' as const,
             label: 'Flashcards',
             desc: 'Smart review cards',
             icon: <Layers size={16} className="shrink-0 text-[#1F3A5F] dark:text-[#8FB0E0]" />,
           },
           {
-            id: 'ai-card-quiz',
+            id: 'sidebar-ai-quiz',
+            toolType: 'quiz' as const,
             label: 'Practice Quiz',
             desc: 'Adaptive quizzes',
             icon: <ClipboardCheck size={16} className="shrink-0 text-[#1F3A5F] dark:text-[#8FB0E0]" />,
@@ -125,9 +130,11 @@ export function Sidebar({
         ].map((f) => (
           <button
             key={f.id}
+            id={f.id}
             type="button"
-            onClick={() => onSelectAITool?.(f.id)}
-            title={`Jump to ${f.label} in Notes`}
+            onClick={() => onSelectAITool?.(f.toolType)}
+            aria-label={`Study tool: ${f.label}`}
+            title={`Open ${f.label} for active note`}
             className="
               w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm
               text-[#5B6068] dark:text-[#A3A7AE] hover:bg-[#F0EDE5] dark:hover:bg-[#25282D]
