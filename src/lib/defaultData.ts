@@ -21,12 +21,13 @@ export function buildWelcomeNote(subjectId: string): Note {
     id: generateId(),
     title: 'Welcome to PocketBridge AI 👋',
     content:
-      'This is your offline-first learning notebook.\n\n' +
-      '• Create notes for any subject\n' +
+      'Your hybrid-AI study notebook. Create notes, generate study materials and revisit saved work in this browser.\n\n' +
+      '• Create and organize notes by subject\n' +
       '• Pin important notes to the top\n' +
       '• Search across all your notes instantly\n' +
-      '• AI-powered explanations, flashcards and quizzes are coming soon!\n\n' +
-      'Your notes are saved locally in your browser and work without an internet connection.',
+      '• Generate clear AI explanations, 5 study flashcards and 5-question quizzes\n' +
+      '• Review your quiz mistakes anytime using saved browser data\n\n' +
+      'Questions and answer keys are AI-generated. Verify important answers against your study notes.',
     subjectId,
     tags: ['welcome', 'getting-started'],
     isPinned: true,

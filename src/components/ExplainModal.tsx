@@ -8,7 +8,7 @@
  */
 import { useEffect, useId, useRef, useMemo, useState } from 'react';
 import type { KeyboardEvent, MouseEvent } from 'react';
-import { Brain, X, Loader2, RefreshCw, AlertTriangle, Info, Cpu, Cloud, Check } from 'lucide-react';
+import { BookOpen, X, Loader2, RefreshCw, AlertTriangle, Info, Cpu, Cloud, Check } from 'lucide-react';
 import { useExplainNote } from '../hooks/useExplainNote';
 import type { ExplainStatus, InferenceSource } from '../hooks/useExplainNote';
 import type { Note } from '../types';
@@ -35,21 +35,21 @@ const UNAVAILABLE_COPY: Record<
 
 function SourceLabel({ source, isSaved }: { source: InferenceSource; isSaved?: boolean }) {
   if (source === 'on-device') return (
-    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border border-violet-200/80 dark:border-violet-800 shadow-2xs">
+    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-200 border border-teal-200/80 dark:border-teal-800 shadow-2xs font-mono">
       <Cpu size={12} aria-hidden="true" />
-      {isSaved ? 'Saved in browser · On-device (Nano)' : 'On-device (Gemini Nano)'}
+      {isSaved ? 'Saved in browser · On-device' : 'On-device · Gemini Nano'}
     </span>
   );
   if (source === 'cloud') return (
-    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800 shadow-2xs">
+    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 shadow-2xs font-mono">
       <Cloud size={12} aria-hidden="true" />
-      {isSaved ? 'Saved in browser · Cloud AI (Gemini)' : 'Cloud AI (Gemini)'}
+      {isSaved ? 'Saved in browser · Cloud AI' : 'Cloud AI · Gemini'}
     </span>
   );
   if (isSaved) return (
-    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-50 dark:bg-gray-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-gray-700 shadow-2xs">
+    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#F0EDE5] dark:bg-[#25282D] text-[#1F2328] dark:text-[#E8E6E1] border border-[#DDD8CD] dark:border-[#34373D] shadow-2xs">
       <Check size={12} aria-hidden="true" />
-      Saved in browser
+      Saved in this browser
     </span>
   );
   return null;
@@ -58,7 +58,7 @@ function SourceLabel({ source, isSaved }: { source: InferenceSource; isSaved?: b
 function renderEditorialExplanation(text: string) {
   const paragraphs = text.split(/\n\s*\n/);
   return (
-    <div className="space-y-4 max-w-prose text-slate-800 dark:text-slate-200 text-sm sm:text-base leading-relaxed">
+    <div className="space-y-4 max-w-[68ch] text-[#1F2328] dark:text-[#E8E6E1] text-sm sm:text-base leading-relaxed">
       {paragraphs.map((p, pIdx) => {
         const trimmed = p.trim();
         if (!trimmed) return null;
@@ -68,7 +68,7 @@ function renderEditorialExplanation(text: string) {
           return (
             <h4
               key={pIdx}
-              className="text-sm sm:text-base font-semibold text-slate-900 dark:text-slate-100 pt-3 border-b border-slate-100 dark:border-gray-800/80 pb-1"
+              className="font-serif text-sm sm:text-base font-semibold text-[#1F2328] dark:text-[#E8E6E1] pt-3 border-b border-[#DDD8CD] dark:border-[#34373D] pb-1"
             >
               {headingText}
             </h4>
@@ -81,7 +81,7 @@ function renderEditorialExplanation(text: string) {
 
         if (isBulletList) {
           return (
-            <ul key={pIdx} className="space-y-1.5 my-2 pl-4 list-disc list-outside marker:text-indigo-500">
+            <ul key={pIdx} className="space-y-1.5 my-2 pl-4 list-disc list-outside marker:text-[#1F3A5F] dark:marker:text-[#8FB0E0]">
               {lines.map((l, lIdx) => (
                 <li key={lIdx} className="pl-1">
                   {l.replace(/^\s*[-*•]\s+/, '')}
@@ -93,7 +93,7 @@ function renderEditorialExplanation(text: string) {
 
         if (isNumberedList) {
           return (
-            <ol key={pIdx} className="space-y-1.5 my-2 pl-4 list-decimal list-outside marker:text-indigo-500 font-normal">
+            <ol key={pIdx} className="space-y-1.5 my-2 pl-4 list-decimal list-outside marker:text-[#1F3A5F] dark:marker:text-[#8FB0E0] font-normal">
               {lines.map((l, lIdx) => (
                 <li key={lIdx} className="pl-1">
                   {l.replace(/^\s*\d+\.\s+/, '')}
@@ -192,27 +192,27 @@ export function ExplainModal({ note, onClose }: ExplainModalProps) {
         tabIndex={-1}
         onKeyDown={handleKeyDown}
         className="
-          w-full max-w-2xl max-h-[88vh] flex flex-col rounded-xl sm:rounded-2xl border shadow-xl
-          bg-white dark:bg-gray-900
-          border-slate-200 dark:border-gray-800
+          w-full max-w-2xl max-h-[88vh] flex flex-col rounded-xl sm:rounded-2xl border shadow-lg
+          bg-[#FCFBF8] dark:bg-[#1E2024]
+          border-[#DDD8CD] dark:border-[#34373D]
           focus:outline-none
         "
       >
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 px-5 sm:px-6 py-4 sm:py-5 border-b border-slate-100 dark:border-gray-800">
+        <div className="flex items-start justify-between gap-4 px-5 sm:px-6 py-4 sm:py-5 border-b border-[#DDD8CD] dark:border-[#34373D]">
           <div className="flex items-start gap-3 min-w-0">
-            <div className="w-10 h-10 shrink-0 rounded-xl bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-800 flex items-center justify-center">
-              <Brain size={20} className="text-violet-600 dark:text-violet-400" aria-hidden="true" />
+            <div className="w-10 h-10 shrink-0 rounded-xl bg-[#F0EDE5] dark:bg-[#25282D] border border-[#DDD8CD] dark:border-[#34373D] flex items-center justify-center">
+              <BookOpen size={20} className="text-[#1F3A5F] dark:text-[#8FB0E0]" aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <h2
                 id={titleId}
-                className="font-semibold text-base sm:text-lg text-slate-900 dark:text-white leading-snug break-words"
+                className="font-serif font-semibold text-base sm:text-lg text-[#1F2328] dark:text-[#E8E6E1] leading-snug break-words"
               >
                 {note.title}
               </h2>
               <div className="flex items-center gap-2 mt-1 flex-wrap">
-                <span className="text-xs text-slate-500 dark:text-slate-400">
+                <span className="text-xs text-[#5B6068] dark:text-[#A3A7AE]">
                   {isFromSaved ? 'Saved in this browser' : 'AI Explanation'}
                 </span>
                 <SourceLabel source={state.source} isSaved={isFromSaved} />
@@ -223,7 +223,7 @@ export function ExplainModal({ note, onClose }: ExplainModalProps) {
             type="button"
             onClick={onClose}
             aria-label="Close explanation"
-            className="p-2 -m-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-gray-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 transition-colors"
+            className="p-2 -m-1 rounded-lg text-[#5B6068] dark:text-[#A3A7AE] hover:text-[#1F2328] dark:hover:text-[#E8E6E1] hover:bg-[#F0EDE5] dark:hover:bg-[#25282D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2F5D9E] dark:focus-visible:ring-[#A6C0E8] transition-colors"
           >
             <X size={18} aria-hidden="true" />
           </button>
@@ -298,16 +298,16 @@ export function ExplainModal({ note, onClose }: ExplainModalProps) {
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-end gap-2.5 px-5 sm:px-6 py-3.5 sm:py-4 border-t border-slate-100 dark:border-gray-800">
+        <div className="flex items-center justify-end gap-2.5 px-5 sm:px-6 py-3.5 sm:py-4 border-t border-[#DDD8CD] dark:border-[#34373D]">
           {isBusy && (
             <button
               type="button"
               onClick={onClose}
               className="
                 inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg
-                text-slate-600 dark:text-slate-400
-                hover:bg-slate-100 dark:hover:bg-gray-800
-                focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500
+                text-[#5B6068] dark:text-[#A3A7AE]
+                hover:bg-[#F0EDE5] dark:hover:bg-[#25282D]
+                focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2F5D9E] dark:focus-visible:ring-[#A6C0E8]
                 transition-colors min-h-[40px]
               "
             >
@@ -322,9 +322,11 @@ export function ExplainModal({ note, onClose }: ExplainModalProps) {
               disabled={isBusy}
               className="
                 inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg
-                text-slate-700 dark:text-slate-300
-                hover:bg-slate-100 dark:hover:bg-gray-800
-                focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500
+                text-[#1F2328] dark:text-[#E8E6E1]
+                border border-[#DDD8CD] dark:border-[#34373D]
+                bg-[#FCFBF8] dark:bg-[#1E2024]
+                hover:bg-[#F0EDE5] dark:hover:bg-[#25282D]
+                focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2F5D9E] dark:focus-visible:ring-[#A6C0E8]
                 transition-colors min-h-[40px]
               "
             >
@@ -337,8 +339,10 @@ export function ExplainModal({ note, onClose }: ExplainModalProps) {
             onClick={onClose}
             className="
               px-5 py-2 text-sm font-semibold rounded-lg
-              bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs
-              focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900
+              bg-[#1F3A5F] hover:bg-[#162C48] text-white
+              dark:bg-[#8FB0E0] dark:hover:bg-[#A6C0E8] dark:text-[#101418]
+              shadow-xs
+              focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2F5D9E] dark:focus-visible:ring-[#A6C0E8]
               transition-colors min-h-[40px]
             "
           >

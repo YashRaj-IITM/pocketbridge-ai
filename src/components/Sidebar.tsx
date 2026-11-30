@@ -8,9 +8,8 @@ import {
   Settings,
   Wifi,
   WifiOff,
-  GraduationCap,
-  Brain,
-  HelpCircle,
+  Layers,
+  ClipboardCheck,
 } from 'lucide-react';
 import type { View } from '../types';
 
@@ -47,23 +46,23 @@ export function Sidebar({
       className="
         hidden md:flex flex-col
         w-60 shrink-0
-        bg-white dark:bg-gray-900
-        border-r border-gray-200 dark:border-gray-800
+        bg-[#FCFBF8] dark:bg-[#1E2024]
+        border-r border-[#DDD8CD] dark:border-[#34373D]
         h-screen sticky top-0
       "
       aria-label="Main navigation"
     >
       {/* Brand */}
-      <div className="flex items-center gap-3 px-5 py-5 border-b border-slate-100 dark:border-gray-800">
-        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-600 to-violet-700 flex items-center justify-center shrink-0 shadow-xs border border-indigo-400/25">
-          <GraduationCap size={16} className="text-white" />
+      <div className="flex items-center gap-3 px-5 py-5 border-b border-[#DDD8CD] dark:border-[#34373D]">
+        <div className="w-8 h-8 rounded-lg bg-[#1F3A5F] dark:bg-[#8FB0E0] text-white dark:text-[#101418] flex items-center justify-center shrink-0 shadow-xs">
+          <BookOpen size={16} />
         </div>
         <div>
-          <span className="font-semibold text-slate-900 dark:text-slate-100 text-sm tracking-tight block">
+          <span className="font-serif font-semibold text-[#1F2328] dark:text-[#E8E6E1] text-sm tracking-tight block">
             PocketBridge
           </span>
-          <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500 tracking-wide block">
-            AI · Study Companion
+          <span className="text-[11px] font-medium text-[#5B6068] dark:text-[#A3A7AE] tracking-wide block">
+            Study Workspace
           </span>
         </div>
       </div>
@@ -78,18 +77,18 @@ export function Sidebar({
             className={`
               w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium
               transition-all duration-150 min-h-[42px]
-              focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500
+              focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2F5D9E] dark:focus-visible:ring-[#A6C0E8]
               ${
                 view === item.id
-                  ? 'bg-indigo-50/90 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 shadow-2xs font-semibold'
-                  : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-gray-800 hover:text-slate-900 dark:hover:text-slate-100'
+                  ? 'bg-[#E1E6ED] dark:bg-[#283345] text-[#1F3A5F] dark:text-[#8FB0E0] shadow-2xs font-semibold'
+                  : 'text-[#5B6068] dark:text-[#A3A7AE] hover:bg-[#F0EDE5] dark:hover:bg-[#25282D] hover:text-[#1F2328] dark:hover:text-[#E8E6E1]'
               }
             `}
           >
             <span className="shrink-0">{item.icon}</span>
             {item.label}
             {item.id === 'notes' && noteCount > 0 && (
-              <span className="ml-auto text-xs bg-slate-100 dark:bg-gray-800 text-slate-600 dark:text-slate-400 font-semibold rounded-full px-2 py-0.5 border border-slate-200/60 dark:border-gray-700/60">
+              <span className="ml-auto text-xs bg-[#F0EDE5] dark:bg-[#25282D] text-[#5B6068] dark:text-[#A3A7AE] font-semibold rounded-full px-2 py-0.5 border border-[#DDD8CD] dark:border-[#34373D]">
                 {noteCount}
               </span>
             )}
@@ -98,8 +97,8 @@ export function Sidebar({
 
         {/* AI Divider */}
         <div className="pt-5 pb-2 px-3">
-          <span className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-            AI Tools
+          <span className="text-[11px] font-semibold text-[#5B6068] dark:text-[#A3A7AE] uppercase tracking-wider">
+            Study Tools
           </span>
         </div>
 
@@ -109,19 +108,19 @@ export function Sidebar({
             id: 'ai-card-explain',
             label: 'Explain',
             desc: 'Concept explanations',
-            icon: <Brain size={16} className="shrink-0 text-violet-500" />,
+            icon: <BookOpen size={16} className="shrink-0 text-[#1F3A5F] dark:text-[#8FB0E0]" />,
           },
           {
             id: 'ai-card-flashcards',
             label: 'Flashcards',
             desc: 'Smart review cards',
-            icon: <BookOpen size={16} className="shrink-0 text-blue-500" />,
+            icon: <Layers size={16} className="shrink-0 text-[#1F3A5F] dark:text-[#8FB0E0]" />,
           },
           {
             id: 'ai-card-quiz',
-            label: 'Quiz Me',
+            label: 'Practice Quiz',
             desc: 'Adaptive quizzes',
-            icon: <HelpCircle size={16} className="shrink-0 text-emerald-500" />,
+            icon: <ClipboardCheck size={16} className="shrink-0 text-[#1F3A5F] dark:text-[#8FB0E0]" />,
           },
         ].map((f) => (
           <button
@@ -131,10 +130,10 @@ export function Sidebar({
             title={`Jump to ${f.label} in Notes`}
             className="
               w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm
-              text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-gray-800
-              hover:text-slate-900 dark:hover:text-slate-100
+              text-[#5B6068] dark:text-[#A3A7AE] hover:bg-[#F0EDE5] dark:hover:bg-[#25282D]
+              hover:text-[#1F2328] dark:hover:text-[#E8E6E1]
               transition-colors text-left min-h-[38px]
-              focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500
+              focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2F5D9E] dark:focus-visible:ring-[#A6C0E8]
             "
           >
             {f.icon}
@@ -144,19 +143,19 @@ export function Sidebar({
       </nav>
 
       {/* Online indicator */}
-      <div className="px-5 py-4 border-t border-slate-100 dark:border-gray-800">
+      <div className="px-5 py-4 border-t border-[#DDD8CD] dark:border-[#34373D]">
         <div className="flex items-center gap-2 text-xs">
           {isOnline ? (
             <>
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <Wifi size={13} className="text-emerald-500" />
-              <span className="text-emerald-700 dark:text-emerald-400 font-medium">Online</span>
+              <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
+              <Wifi size={13} className="text-emerald-700 dark:text-emerald-400" />
+              <span className="text-emerald-800 dark:text-emerald-300 font-medium">Online</span>
             </>
           ) : (
             <>
-              <span className="w-2 h-2 rounded-full bg-amber-500" />
-              <WifiOff size={13} className="text-amber-500" />
-              <span className="text-amber-700 dark:text-amber-400 font-medium">Offline · Local storage</span>
+              <span className="w-2 h-2 rounded-full bg-amber-600" />
+              <WifiOff size={13} className="text-amber-700 dark:text-amber-400" />
+              <span className="text-amber-800 dark:text-amber-300 font-medium">Offline · Local storage</span>
             </>
           )}
         </div>

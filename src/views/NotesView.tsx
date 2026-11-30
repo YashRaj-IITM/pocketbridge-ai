@@ -2,7 +2,7 @@
  * Notes view — the main dashboard panel.
  */
 import { useState } from 'react';
-import { Plus, Pin, FileText, Search, BookOpen } from 'lucide-react';
+import { Plus, Pin, FileText, Search, RotateCcw } from 'lucide-react';
 import { NoteCard } from '../components/NoteCard';
 import { NoteEditor } from '../components/NoteEditor';
 import { ConfirmDelete } from '../components/ConfirmDelete';
@@ -115,10 +115,10 @@ export function NotesView({
   return (
     <div className="flex-1 overflow-y-auto">
       {/* Header */}
-      <div className="sticky top-0 z-10 bg-gray-50 dark:bg-gray-950 border-b border-gray-200 dark:border-gray-800 px-6 py-4">
+      <div className="sticky top-0 z-10 bg-[#FCFBF8]/95 dark:bg-[#1E2024]/95 backdrop-blur-md border-b border-[#DDD8CD] dark:border-[#34373D] px-6 py-4">
         <div className="flex items-center justify-between gap-4">
           <div>
-            <h1 className="text-lg font-semibold text-gray-900 dark:text-white">
+            <h1 className="font-serif text-xl font-semibold text-[#1F2328] dark:text-[#E8E6E1]">
               {subject ? (
                 <span className="flex items-center gap-2">
                   <span aria-hidden="true">{subject.icon}</span>
@@ -128,7 +128,7 @@ export function NotesView({
                 'My Notes'
               )}
             </h1>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+            <p className="text-xs text-[#5B6068] dark:text-[#A3A7AE] mt-0.5">
               {displayNotes.length} {displayNotes.length === 1 ? 'note' : 'notes'}
             </p>
           </div>
@@ -136,7 +136,7 @@ export function NotesView({
             <button
               onClick={onNavigateSearch}
               aria-label="Search notes"
-              className="p-2 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+              className="p-2 rounded-lg text-[#5B6068] dark:text-[#A3A7AE] hover:bg-[#F0EDE5] dark:hover:bg-[#25282D] transition-colors"
             >
               <Search size={18} />
             </button>
@@ -145,8 +145,10 @@ export function NotesView({
               onClick={() => { setEditingNote(null); setShowEditor(true); }}
               className="
                 flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-semibold
-                bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs
-                focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-950
+                bg-[#1F3A5F] hover:bg-[#162C48] text-white
+                dark:bg-[#8FB0E0] dark:hover:bg-[#A6C0E8] dark:text-[#101418]
+                shadow-xs
+                focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2F5D9E] dark:focus-visible:ring-[#A6C0E8]
                 transition-colors min-h-[38px]
               "
             >
@@ -174,7 +176,7 @@ export function NotesView({
             </p>
             <button
               onClick={() => { setEditingNote(null); setShowEditor(true); }}
-              className="flex items-center gap-2 px-4 py-2 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-sm font-medium transition-colors"
+              className="flex items-center gap-2 px-4 py-2 rounded-lg bg-[#1F3A5F] hover:bg-[#162C48] text-white dark:bg-[#8FB0E0] dark:hover:bg-[#A6C0E8] dark:text-[#101418] text-sm font-medium transition-colors"
             >
               <Plus size={16} />
               Create a note
@@ -247,35 +249,35 @@ export function NotesView({
 
             {/* Returning Student Active Note Strip */}
             {selectedStudyNote && (
-              <div className="mb-5 p-3.5 sm:p-4 rounded-xl bg-slate-50 dark:bg-gray-900/90 border border-slate-200 dark:border-gray-800 flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-2xs">
+              <div className="mb-5 p-3.5 sm:p-4 rounded-xl bg-[#F0EDE5]/60 dark:bg-[#1E2024] border border-[#DDD8CD] dark:border-[#34373D] flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-2xs">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-indigo-700 dark:text-indigo-400">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#1F3A5F] dark:text-[#8FB0E0]">
                       Active Note for Study
                     </span>
-                    <span className="text-slate-400 dark:text-slate-600 hidden sm:inline">·</span>
-                    <span className="text-xs text-slate-500 dark:text-slate-400">
+                    <span className="text-[#5B6068] dark:text-[#A3A7AE] hidden sm:inline">·</span>
+                    <span className="text-xs text-[#5B6068] dark:text-[#A3A7AE]">
                       Click any note above to switch
                     </span>
                   </div>
-                  <h3 className="font-semibold text-sm sm:text-base text-slate-900 dark:text-slate-100 truncate mt-0.5">
+                  <h3 className="font-serif font-semibold text-sm sm:text-base text-[#1F2328] dark:text-[#E8E6E1] truncate mt-0.5">
                     {selectedStudyNote.title}
                   </h3>
                 </div>
 
                 <div className="flex items-center gap-2 flex-wrap shrink-0">
                   {hasSavedExplain && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-white dark:bg-gray-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-gray-700 shadow-2xs">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-[#FCFBF8] dark:bg-[#25282D] text-[#1F2328] dark:text-[#E8E6E1] border border-[#DDD8CD] dark:border-[#34373D] shadow-2xs">
                       Explanation ready
                     </span>
                   )}
                   {hasSavedFlashcards && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-white dark:bg-gray-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-gray-700 shadow-2xs">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-[#FCFBF8] dark:bg-[#25282D] text-[#1F2328] dark:text-[#E8E6E1] border border-[#DDD8CD] dark:border-[#34373D] shadow-2xs tabular-nums">
                       {savedMaterial?.flashcards?.cards?.length ?? 5} Flashcards
                     </span>
                   )}
                   {hasSavedQuiz && savedQuiz && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-white dark:bg-gray-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-gray-700 shadow-2xs">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-[#FCFBF8] dark:bg-[#25282D] text-[#1F2328] dark:text-[#E8E6E1] border border-[#DDD8CD] dark:border-[#34373D] shadow-2xs tabular-nums">
                       Quiz: {savedQuiz.score}/{savedQuiz.total} ({Math.round((savedQuiz.score / savedQuiz.total) * 100)}%)
                     </span>
                   )}
@@ -283,9 +285,9 @@ export function NotesView({
                     <button
                       type="button"
                       onClick={handleReviewMistakes}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-100 hover:bg-amber-200 dark:bg-amber-950/60 dark:hover:bg-amber-900/80 text-amber-900 dark:text-amber-200 border border-amber-300/80 dark:border-amber-700 transition-colors shadow-2xs"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 transition-colors shadow-2xs"
                     >
-                      <BookOpen size={13} aria-hidden="true" />
+                      <RotateCcw size={13} aria-hidden="true" />
                       Review Mistakes ({quizMistakes})
                     </button>
                   )}
@@ -322,10 +324,10 @@ export function NotesView({
                     onChange={(e) => setSelectedStudyNoteId(e.target.value || null)}
                     className="
                       w-full px-3 py-2 rounded-lg border text-sm
-                      bg-white dark:bg-gray-800
-                      text-gray-900 dark:text-white
-                      border-slate-300 dark:border-gray-700
-                      focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent
+                      bg-[#FCFBF8] dark:bg-[#1E2024]
+                      text-[#1F2328] dark:text-[#E8E6E1]
+                      border-[#DDD8CD] dark:border-[#34373D]
+                      focus:outline-none focus:ring-2 focus:ring-[#2F5D9E] dark:focus:ring-[#A6C0E8] focus:border-transparent
                     "
                   >
                     {studyOptions.map((n) => (
@@ -369,10 +371,10 @@ export function NotesView({
                     onChange={(e) => setSelectedStudyNoteId(e.target.value || null)}
                     className="
                       w-full px-3 py-2 rounded-lg border text-sm
-                      bg-white dark:bg-gray-800
-                      text-gray-900 dark:text-white
-                      border-slate-300 dark:border-gray-700
-                      focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent
+                      bg-[#FCFBF8] dark:bg-[#1E2024]
+                      text-[#1F2328] dark:text-[#E8E6E1]
+                      border-[#DDD8CD] dark:border-[#34373D]
+                      focus:outline-none focus:ring-2 focus:ring-[#2F5D9E] dark:focus:ring-[#A6C0E8] focus:border-transparent
                     "
                   >
                     {studyOptions.map((n) => (
@@ -427,10 +429,10 @@ export function NotesView({
                     onChange={(e) => setSelectedStudyNoteId(e.target.value || null)}
                     className="
                       w-full px-3 py-2 rounded-lg border text-sm
-                      bg-white dark:bg-gray-800
-                      text-gray-900 dark:text-white
-                      border-slate-300 dark:border-gray-700
-                      focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent
+                      bg-[#FCFBF8] dark:bg-[#1E2024]
+                      text-[#1F2328] dark:text-[#E8E6E1]
+                      border-[#DDD8CD] dark:border-[#34373D]
+                      focus:outline-none focus:ring-2 focus:ring-[#2F5D9E] dark:focus:ring-[#A6C0E8] focus:border-transparent
                     "
                   >
                     {studyOptions.map((n) => (

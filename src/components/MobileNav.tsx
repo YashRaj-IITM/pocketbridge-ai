@@ -21,10 +21,10 @@ export function MobileNav({ view, onNavigate }: MobileNavProps) {
     <nav
       className="
         md:hidden fixed bottom-0 inset-x-0 z-40
-        bg-white/95 dark:bg-gray-900/95 backdrop-blur-md
-        border-t border-slate-200/90 dark:border-gray-800
+        bg-[#FCFBF8]/95 dark:bg-[#1E2024]/95 backdrop-blur-md
+        border-t border-[#DDD8CD] dark:border-[#34373D]
         flex items-stretch
-        safe-area-pb shadow-lg
+        safe-area-pb shadow-sm
       "
       aria-label="Mobile navigation"
     >
@@ -37,11 +37,11 @@ export function MobileNav({ view, onNavigate }: MobileNavProps) {
             aria-current={isActive ? 'page' : undefined}
             className={`
               flex-1 flex flex-col items-center justify-center gap-1 py-2.5 min-h-[52px] text-xs
-              transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500
+              transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2F5D9E] dark:focus-visible:ring-[#A6C0E8]
               ${
                 isActive
-                  ? 'text-indigo-600 dark:text-indigo-400 font-semibold'
-                  : 'text-slate-500 dark:text-slate-400 font-medium hover:text-slate-900 dark:hover:text-slate-200'
+                  ? 'text-[#1F3A5F] dark:text-[#8FB0E0] font-semibold'
+                  : 'text-[#5B6068] dark:text-[#A3A7AE] font-medium hover:text-[#1F2328] dark:hover:text-[#E8E6E1]'
               }
             `}
           >

@@ -135,9 +135,9 @@ export default function App() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex items-center justify-center">
+      <div className="min-h-screen bg-[#F7F5F0] dark:bg-[#16171A] flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 border-3 border-violet-600 border-t-transparent rounded-full animate-spin" />
+          <div className="w-8 h-8 border-3 border-[#1F3A5F] dark:border-[#8FB0E0] border-t-transparent rounded-full animate-spin" />
           <p className="text-sm text-gray-500 dark:text-gray-400">Loading your notes…</p>
         </div>
       </div>
@@ -145,7 +145,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex">
+    <div className="min-h-screen bg-[#F7F5F0] dark:bg-[#16171A] text-[#1F2328] dark:text-[#E8E6E1] flex">
       {/* Desktop sidebar */}
       <Sidebar
         view={view}

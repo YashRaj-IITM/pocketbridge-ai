@@ -15,7 +15,7 @@
 import { useEffect, useId, useRef, useState, useMemo } from 'react';
 import type { KeyboardEvent, MouseEvent } from 'react';
 import {
-  HelpCircle,
+  ClipboardCheck,
   X,
   Check,
   Loader2,
@@ -25,7 +25,6 @@ import {
   Info,
   Cpu,
   Cloud,
-  BookOpen,
   ArrowLeft,
 } from 'lucide-react';
 import { useQuiz, QUIZ_QUESTION_COUNT } from '../hooks/useQuiz';
@@ -58,19 +57,18 @@ const UNAVAILABLE_COPY: Record<
 
 const GHOST_BUTTON = `
   inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium rounded-lg
-  text-slate-700 dark:text-slate-300
-  hover:bg-slate-100 dark:hover:bg-gray-800
-  focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500
+  border border-[#DDD8CD] dark:border-[#34373D]
+  text-[#1F2328] dark:text-[#E8E6E1]
+  hover:bg-[#F0EDE5] dark:hover:bg-[#25282D]
+  focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A5F] dark:focus-visible:ring-[#8FB0E0]
   min-h-[44px] sm:min-h-[40px] transition-colors
 `;
 
 const PRIMARY_BUTTON = `
   inline-flex items-center justify-center gap-2 px-4.5 py-2 text-sm font-semibold rounded-lg
-  bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs
-  disabled:bg-slate-100 dark:disabled:bg-gray-800
-  disabled:text-slate-400 dark:disabled:text-gray-600
-  disabled:cursor-not-allowed
-  focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900
+  bg-[#1F3A5F] hover:bg-[#162C48] text-white dark:bg-[#8FB0E0] dark:hover:bg-[#A6C0E8] dark:text-[#101418] shadow-xs
+  disabled:opacity-50 disabled:cursor-not-allowed
+  focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A5F] dark:focus-visible:ring-[#8FB0E0] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#16171A]
   min-h-[44px] sm:min-h-[40px] transition-colors
 `;
 
@@ -374,13 +372,13 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
 
   function optionClass(i: number): string {
     const base =
-      'flex items-start gap-3 w-full px-4 py-3 rounded-lg border text-left text-sm leading-snug transition-colors focus-within:ring-2 focus-within:ring-violet-500';
+      'flex items-start gap-3 w-full px-4 py-3 rounded-lg border text-left text-sm leading-snug transition-colors focus-within:ring-2 focus-within:ring-[#1F3A5F] dark:focus-within:ring-[#8FB0E0]';
     if (!question) return base;
     if (!submitted) {
       return `${base} cursor-pointer ${
         selected === i
-          ? 'border-violet-500 bg-violet-50 dark:bg-violet-950/40 text-gray-900 dark:text-white'
-          : 'border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800'
+          ? 'border-[#1F3A5F] dark:border-[#8FB0E0] bg-[#E1E6ED]/50 dark:bg-[#283345]/50 text-[#1F2328] dark:text-[#E8E6E1]'
+          : 'border-[#DDD8CD] dark:border-[#34373D] text-[#1F2328] dark:text-[#E8E6E1] hover:bg-[#F0EDE5] dark:hover:bg-[#25282D]'
       }`;
     }
     if (i === question.correctIndex) {
@@ -389,18 +387,18 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
     if (i === selected) {
       return `${base} cursor-default border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/40 text-gray-900 dark:text-white`;
     }
-    return `${base} cursor-default border-gray-200 dark:border-gray-800 text-gray-500 dark:text-gray-500 opacity-70`;
+    return `${base} cursor-default border-[#DDD8CD] dark:border-[#34373D] text-[#5B6068] dark:text-[#A3A7AE] opacity-70`;
   }
 
   function retryOptionClass(i: number): string {
     const base =
-      'flex items-start gap-3 w-full px-4 py-3 rounded-lg border text-left text-sm leading-snug transition-colors focus-within:ring-2 focus-within:ring-violet-500';
+      'flex items-start gap-3 w-full px-4 py-3 rounded-lg border text-left text-sm leading-snug transition-colors focus-within:ring-2 focus-within:ring-[#1F3A5F] dark:focus-within:ring-[#8FB0E0]';
     if (!currentRetry) return base;
     if (!retrySubmitted) {
       return `${base} cursor-pointer ${
         retrySelected === i
-          ? 'border-violet-500 bg-violet-50 dark:bg-violet-950/40 text-gray-900 dark:text-white'
-          : 'border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800'
+          ? 'border-[#1F3A5F] dark:border-[#8FB0E0] bg-[#E1E6ED]/50 dark:bg-[#283345]/50 text-[#1F2328] dark:text-[#E8E6E1]'
+          : 'border-[#DDD8CD] dark:border-[#34373D] text-[#1F2328] dark:text-[#E8E6E1] hover:bg-[#F0EDE5] dark:hover:bg-[#25282D]'
       }`;
     }
     if (i === currentRetry.correctIndex) {
@@ -409,7 +407,7 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
     if (i === retrySelected) {
       return `${base} cursor-default border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/40 text-gray-900 dark:text-white`;
     }
-    return `${base} cursor-default border-gray-200 dark:border-gray-800 text-gray-500 dark:text-gray-500 opacity-70`;
+    return `${base} cursor-default border-[#DDD8CD] dark:border-[#34373D] text-[#5B6068] dark:text-[#A3A7AE] opacity-70`;
   }
 
   const primaryLabel = submitted
@@ -434,8 +432,8 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
         onKeyDown={handleKeyDown}
         className="
           relative w-full max-w-xl max-h-[90vh] flex flex-col rounded-xl border shadow-xl
-          bg-white dark:bg-gray-900
-          border-gray-200 dark:border-gray-800
+          bg-[#FCFBF8] dark:bg-[#1E2024]
+          border-[#DDD8CD] dark:border-[#34373D]
           focus:outline-none
         "
       >
@@ -446,7 +444,7 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
             aria-modal="true"
             aria-labelledby={confirmTitleId}
             aria-describedby={confirmDescId}
-            className="absolute inset-0 z-30 flex items-center justify-center p-6 bg-white/95 dark:bg-gray-900/95 backdrop-blur-xs rounded-xl"
+            className="absolute inset-0 z-30 flex items-center justify-center p-6 bg-[#FCFBF8]/95 dark:bg-[#1E2024]/95 backdrop-blur-xs rounded-xl border border-[#DDD8CD] dark:border-[#34373D]"
           >
             <div className="max-w-sm w-full text-center space-y-4">
               <div className="w-12 h-12 mx-auto rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 flex items-center justify-center text-amber-600 dark:text-amber-400">
@@ -455,13 +453,13 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
               <div>
                 <h3
                   id={confirmTitleId}
-                  className="text-base font-semibold text-gray-900 dark:text-white"
+                  className="font-serif text-base font-semibold text-[#1F2328] dark:text-[#E8E6E1]"
                 >
                   Leave this quiz?
                 </h3>
                 <p
                   id={confirmDescId}
-                  className="mt-1.5 text-xs text-gray-500 dark:text-gray-400 leading-relaxed"
+                  className="mt-1.5 text-xs text-[#5B6068] dark:text-[#A3A7AE] leading-relaxed"
                 >
                   Your current answers haven&apos;t been saved. You can continue or leave without saving this attempt.
                 </p>
@@ -472,7 +470,7 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
                   ref={continueBtnRef}
                   data-leave-confirm-btn
                   onClick={() => setShowLeaveConfirm(false)}
-                  className="flex-1 inline-flex items-center justify-center px-4 py-2.5 rounded-lg text-sm font-semibold bg-violet-600 hover:bg-violet-700 text-white shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 min-h-[44px] transition-colors"
+                  className="flex-1 inline-flex items-center justify-center px-4 py-2.5 rounded-lg text-sm font-semibold bg-[#1F3A5F] hover:bg-[#162C48] text-white dark:bg-[#8FB0E0] dark:hover:bg-[#A6C0E8] dark:text-[#101418] shadow-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A5F] dark:focus-visible:ring-[#8FB0E0] min-h-[44px] transition-colors"
                 >
                   Continue Quiz
                 </button>
@@ -480,7 +478,7 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
                   type="button"
                   data-leave-confirm-btn
                   onClick={onClose}
-                  className="flex-1 inline-flex items-center justify-center px-4 py-2.5 rounded-lg text-sm font-medium border border-gray-300 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-400 min-h-[44px] transition-colors"
+                  className="flex-1 inline-flex items-center justify-center px-4 py-2.5 rounded-lg text-sm font-medium border border-[#DDD8CD] dark:border-[#34373D] hover:bg-[#F0EDE5] dark:hover:bg-[#25282D] text-[#1F2328] dark:text-[#E8E6E1] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A5F] dark:focus-visible:ring-[#8FB0E0] min-h-[44px] transition-colors"
                 >
                   Leave Quiz
                 </button>
@@ -490,20 +488,20 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
         )}
 
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-gray-100 dark:border-gray-800">
+        <div className="flex items-start justify-between gap-4 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-[#DDD8CD] dark:border-[#34373D]">
           <div className="flex items-start gap-3 min-w-0">
-            <div className="w-9 h-9 shrink-0 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center">
-              <HelpCircle size={18} className="text-emerald-500" aria-hidden="true" />
+            <div className="w-9 h-9 shrink-0 rounded-lg bg-[#1F3A5F]/10 dark:bg-[#8FB0E0]/15 border border-[#DDD8CD] dark:border-[#34373D] flex items-center justify-center">
+              <ClipboardCheck size={18} className="text-[#1F3A5F] dark:text-[#8FB0E0]" aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <h2
                 id={titleId}
-                className="font-semibold text-base text-gray-900 dark:text-white leading-snug break-words"
+                className="font-serif font-semibold text-base text-[#1F2328] dark:text-[#E8E6E1] leading-snug break-words"
               >
                 {note.title}
               </h2>
               <div className="flex items-center gap-2 mt-0.5">
-                <p className="text-xs text-gray-500 dark:text-gray-400">
+                <p className="text-xs text-[#5B6068] dark:text-[#A3A7AE]">
                   {viewMode === 'review'
                     ? 'Reviewing missed questions'
                     : viewMode === 'retry_mistakes'
@@ -513,19 +511,19 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
                         : 'AI quiz — hybrid inference'}
                 </p>
                 {state.source === 'on-device' && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border border-violet-200/80 dark:border-violet-800 shadow-2xs">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold font-mono bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-200 border border-teal-200/80 dark:border-teal-800 shadow-2xs">
                     <Cpu size={12} aria-hidden="true" />
                     {isFromSaved ? 'Saved in browser · On-device (Nano)' : 'On-device (Gemini Nano)'}
                   </span>
                 )}
                 {state.source === 'cloud' && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800 shadow-2xs">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold font-mono bg-slate-100 dark:bg-slate-800/70 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shadow-2xs">
                     <Cloud size={12} aria-hidden="true" />
                     {isFromSaved ? 'Saved in browser · Cloud AI (Gemini)' : 'Cloud AI (Gemini)'}
                   </span>
                 )}
                 {isFromSaved && !state.source && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-50 dark:bg-gray-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-gray-700 shadow-2xs">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold font-mono bg-[#F0EDE5] dark:bg-[#25282D] text-[#5B6068] dark:text-[#A3A7AE] border border-[#DDD8CD] dark:border-[#34373D] shadow-2xs">
                     <Check size={12} aria-hidden="true" />
                     Saved
                   </span>
@@ -537,7 +535,7 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
             type="button"
             onClick={handleRequestClose}
             aria-label="Close quiz"
-            className="p-2 -m-1 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 transition-colors"
+            className="p-2 -m-1 rounded-lg text-[#5B6068] dark:text-[#A3A7AE] hover:bg-[#F0EDE5] dark:hover:bg-[#25282D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A5F] dark:focus-visible:ring-[#8FB0E0] transition-colors"
           >
             <X size={18} aria-hidden="true" />
           </button>
@@ -669,16 +667,11 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
                 )}
               </div>
 
-              <p className="mt-4 text-xs text-gray-400 dark:text-gray-500">
+              <p className="mt-4 text-xs text-[#5B6068] dark:text-[#A3A7AE]">
                 {submitted
                   ? 'Answers are locked once submitted.'
                   : 'Tip: press 1–4 to choose an answer, then use Submit answer.'}{' '}
-                {state.source === 'on-device'
-                  ? "Generated by Chrome's on-device model."
-                  : state.source === 'cloud'
-                    ? 'Your note was sent to cloud AI (Gemini) for generation.'
-                    : 'Generated by AI.'}{' '}
-                It can make mistakes, so check anything important against your note.
+                Questions and answer keys are AI-generated. Verify important answers against your study notes.
               </p>
             </div>
           )}
@@ -788,12 +781,12 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
                       className="
                         inline-flex items-center justify-center gap-2 w-full sm:w-auto
                         px-5 py-2.5 rounded-lg text-sm font-semibold
-                        bg-violet-600 hover:bg-violet-700 text-white shadow-sm
-                        focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900
+                        bg-[#1F3A5F] hover:bg-[#162C48] text-white dark:bg-[#8FB0E0] dark:hover:bg-[#A6C0E8] dark:text-[#101418] shadow-xs
+                        focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A5F] dark:focus-visible:ring-[#8FB0E0] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#16171A]
                         transition-colors min-h-[44px]
                       "
                     >
-                      <BookOpen size={16} aria-hidden="true" />
+                      <RotateCcw size={16} aria-hidden="true" />
                       Review My Mistakes ({missedQuestions.length})
                     </button>
                   </div>
@@ -802,7 +795,7 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
 
               {/* Detailed Breakdown List */}
               <div className="space-y-2 pt-1">
-                <h4 className="text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500 px-1">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-[#5B6068] dark:text-[#A3A7AE] px-1">
                   Question Breakdown
                 </h4>
                 <ol className="space-y-2.5">
@@ -812,7 +805,7 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
                     return (
                       <li
                         key={i}
-                        className="flex items-start gap-3 p-3.5 rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-800/40 text-sm shadow-2xs"
+                        className="flex items-start gap-3 p-3.5 rounded-lg border border-[#DDD8CD] dark:border-[#34373D] bg-[#FCFBF8] dark:bg-[#1E2024] text-sm shadow-2xs"
                       >
                         <span
                           aria-hidden="true"
@@ -825,7 +818,7 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
                           {right ? <Check size={12} className="stroke-[2.5]" /> : <X size={12} className="stroke-[2.5]" />}
                         </span>
                         <div className="min-w-0 flex-1">
-                          <p className="font-medium text-gray-900 dark:text-white break-words">
+                          <p className="font-medium text-[#1F2328] dark:text-[#E8E6E1] break-words">
                             <span className="sr-only">{right ? 'Correct. ' : 'Incorrect. '}</span>
                             {i + 1}. {q.question}
                           </p>
@@ -851,10 +844,10 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
               </div>
 
               {/* Source-note disclaimer */}
-              <div className="p-3 rounded-lg border border-gray-100 dark:border-gray-800/80 bg-gray-50/70 dark:bg-gray-800/40 text-xs text-gray-500 dark:text-gray-400 flex items-start gap-2">
-                <Info size={14} className="shrink-0 mt-0.5 text-gray-400 dark:text-gray-500" aria-hidden="true" />
+              <div className="p-3 rounded-lg border border-[#DDD8CD] dark:border-[#34373D] bg-[#F0EDE5]/60 dark:bg-[#25282D]/60 text-xs text-[#5B6068] dark:text-[#A3A7AE] flex items-start gap-2">
+                <Info size={14} className="shrink-0 mt-0.5 text-[#5B6068] dark:text-[#A3A7AE]" aria-hidden="true" />
                 <p className="leading-relaxed">
-                  AI-generated questions and answers can contain mistakes. Check your source note if something looks incorrect.
+                  Questions and answer keys are AI-generated. Verify important answers against your study notes.
                 </p>
               </div>
             </div>
@@ -944,8 +937,8 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
                       className="
                         inline-flex items-center justify-center gap-2 w-full sm:w-auto
                         px-5 py-2.5 rounded-lg text-sm font-semibold
-                        bg-violet-600 hover:bg-violet-700 text-white shadow-sm
-                        focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900
+                        bg-[#1F3A5F] hover:bg-[#162C48] text-white dark:bg-[#8FB0E0] dark:hover:bg-[#A6C0E8] dark:text-[#101418] shadow-xs
+                        focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A5F] dark:focus-visible:ring-[#8FB0E0] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#16171A]
                         transition-colors min-h-[44px]
                       "
                     >
@@ -954,10 +947,10 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
                   </div>
 
                   {/* Calm academic disclaimer */}
-                  <div className="mt-4 p-3 rounded-lg border border-gray-100 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-800/40 text-xs text-gray-500 dark:text-gray-400 flex items-start gap-2">
-                    <Info size={14} className="shrink-0 mt-0.5 text-gray-400 dark:text-gray-500" aria-hidden="true" />
+                  <div className="mt-4 p-3 rounded-lg border border-[#DDD8CD] dark:border-[#34373D] bg-[#F0EDE5]/60 dark:bg-[#25282D]/60 text-xs text-[#5B6068] dark:text-[#A3A7AE] flex items-start gap-2">
+                    <Info size={14} className="shrink-0 mt-0.5 text-[#5B6068] dark:text-[#A3A7AE]" aria-hidden="true" />
                     <p className="leading-relaxed">
-                      AI-generated questions and answers can contain mistakes. Check your source note if something looks incorrect.
+                      Questions and answer keys are AI-generated. Verify important answers against your study notes.
                     </p>
                   </div>
                 </div>
@@ -1091,7 +1084,7 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
         </div>
 
         {/* Footer */}
-        <div className="flex flex-wrap items-center justify-end gap-2 px-4 sm:px-6 py-3 sm:py-4 border-t border-gray-100 dark:border-gray-800">
+        <div className="flex flex-wrap items-center justify-end gap-2 px-4 sm:px-6 py-3 sm:py-4 border-t border-[#DDD8CD] dark:border-[#34373D]">
           {!isBusy && viewMode === 'quiz' && (
             <button type="button" onClick={handleRegenerate} className={GHOST_BUTTON}>
               <RefreshCw size={14} aria-hidden="true" />

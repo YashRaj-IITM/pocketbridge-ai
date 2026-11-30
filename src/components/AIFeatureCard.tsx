@@ -1,14 +1,14 @@
 /**
- * AI feature card.
+ * AI feature card — Ink on Paper refined academic styling.
  *
  * Without an `action` it is a disabled "coming soon" placeholder and never
  * simulates AI. With an `action` it becomes a live card with an enabled button.
  *
- * The `inferenceSource` prop optionally replaces the static "On-device" badge
- * with a live badge that reflects which inference path actually ran.
+ * The `inferenceSource` prop displays the verified provenance badge that
+ * reflects which inference path actually ran.
  */
 import type { ReactNode } from 'react';
-import { Sparkles, Brain, BookOpen, HelpCircle, Lock, Cpu, Cloud } from 'lucide-react';
+import { BookOpen, Layers, ClipboardCheck, RotateCcw, Cpu, Cloud, Check } from 'lucide-react';
 import type { InferenceSource } from '../hooks/useExplainNote';
 
 type AIFeatureCardAction = {
@@ -46,40 +46,40 @@ type AIFeatureCardProps = {
 };
 
 const ICONS = {
-  explain: <Brain size={20} className="text-violet-500" />,
-  flashcards: <BookOpen size={20} className="text-blue-500" />,
-  quiz: <HelpCircle size={20} className="text-emerald-500" />,
+  explain: <BookOpen size={20} className="text-[#1F3A5F] dark:text-[#8FB0E0]" />,
+  flashcards: <Layers size={20} className="text-[#1F3A5F] dark:text-[#8FB0E0]" />,
+  quiz: <ClipboardCheck size={20} className="text-[#1F3A5F] dark:text-[#8FB0E0]" />,
 };
 
 function InferenceBadge({ source, isSaved }: { source: InferenceSource; isSaved?: boolean }) {
   if (source === 'on-device') {
     return (
-      <span className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border border-violet-200/80 dark:border-violet-800 shadow-2xs">
+      <span className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-200 border border-teal-200/80 dark:border-teal-800/80 shadow-2xs font-mono">
         <Cpu size={12} aria-hidden="true" />
-        {isSaved ? 'Saved in browser · On-device' : 'On-device'}
+        {isSaved ? 'Saved in browser · On-device' : 'On-device · Gemini Nano'}
       </span>
     );
   }
   if (source === 'cloud') {
     return (
-      <span className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800 shadow-2xs">
+      <span className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 shadow-2xs font-mono">
         <Cloud size={12} aria-hidden="true" />
-        {isSaved ? 'Saved in browser · Cloud AI' : 'Cloud AI'}
+        {isSaved ? 'Saved in browser · Cloud AI' : 'Cloud AI · Gemini'}
       </span>
     );
   }
   if (isSaved) {
     return (
-      <span className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800 shadow-2xs">
-        <Sparkles size={12} aria-hidden="true" />
-        Saved in browser
+      <span className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#F0EDE5] dark:bg-[#25282D] text-[#1F2328] dark:text-[#E8E6E1] border border-[#DDD8CD] dark:border-[#34373D] shadow-2xs">
+        <Check size={12} aria-hidden="true" />
+        Saved in this browser
       </span>
     );
   }
   // null = idle or checking path
   return (
-    <span className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-50 dark:bg-gray-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-gray-700 shadow-2xs">
-      <Sparkles size={12} aria-hidden="true" />
+    <span className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-[#F0EDE5] dark:bg-[#25282D] text-[#5B6068] dark:text-[#A3A7AE] border border-[#DDD8CD] dark:border-[#34373D] shadow-2xs font-mono">
+      <Cpu size={12} aria-hidden="true" />
       Hybrid AI
     </span>
   );
@@ -105,31 +105,31 @@ export function AIFeatureCard({
         tabIndex={id ? -1 : undefined}
         className="
           relative flex flex-col gap-3.5 p-5 sm:p-6 rounded-xl border
-          border-slate-200/90 dark:border-gray-800
-          bg-white dark:bg-gray-900
-          shadow-xs hover:border-slate-300 dark:hover:border-gray-700
-          focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500
+          border-[#DDD8CD] dark:border-[#34373D]
+          bg-[#FCFBF8] dark:bg-[#1E2024]
+          shadow-xs hover:border-slate-400 dark:hover:border-slate-500
+          focus:outline-none focus:ring-2 focus:ring-[#2F5D9E]/30 focus:border-[#2F5D9E]
           transition-all
         "
       >
         <InferenceBadge source={inferenceSource ?? null} isSaved={isSaved} />
 
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-slate-50 dark:bg-gray-800 border border-slate-200/80 dark:border-gray-700 flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-lg bg-[#F0EDE5] dark:bg-[#25282D] border border-[#DDD8CD] dark:border-[#34373D] flex items-center justify-center shrink-0">
             {ICONS[icon]}
           </div>
           <div className="min-w-0 pr-16 sm:pr-24">
-            <h3 className="font-semibold text-sm sm:text-base text-slate-900 dark:text-slate-100 truncate">{title}</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{description}</p>
+            <h3 className="font-serif font-semibold text-sm sm:text-base text-[#1F2328] dark:text-[#E8E6E1] truncate">{title}</h3>
+            <p className="text-xs text-[#5B6068] dark:text-[#A3A7AE] truncate">{description}</p>
           </div>
         </div>
 
-        <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">{detail}</p>
+        <p className="text-xs sm:text-sm text-[#5B6068] dark:text-[#A3A7AE] leading-relaxed">{detail}</p>
 
         {children}
 
         {savedStatusText && (
-          <div className="text-xs font-medium text-emerald-800 dark:text-emerald-300 bg-emerald-50/90 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/70 rounded-lg px-3.5 py-2.5 flex items-center justify-between tabular-nums shadow-2xs">
+          <div className="text-xs font-medium text-emerald-900 dark:text-emerald-200 bg-emerald-50/90 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-800/80 rounded-lg px-3.5 py-2.5 flex items-center justify-between tabular-nums shadow-2xs font-mono">
             <span>{savedStatusText}</span>
           </div>
         )}
@@ -142,18 +142,18 @@ export function AIFeatureCard({
               disabled={secondaryAction.disabled}
               title={secondaryAction.disabled ? secondaryAction.disabledReason : undefined}
               className="
-                w-full flex items-center justify-center gap-2
-                px-4 py-2.5 rounded-lg text-sm font-semibold
-                border border-amber-300 dark:border-amber-700/80
-                bg-amber-50/90 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-900/60
+                w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold
+                border border-amber-400 dark:border-amber-700
+                bg-amber-50/80 dark:bg-amber-950/40
                 text-amber-900 dark:text-amber-200
+                hover:bg-amber-100 dark:hover:bg-amber-900/60
                 disabled:opacity-50 disabled:cursor-not-allowed
-                focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900
-                min-h-[44px] transition-colors shadow-2xs
+                transition-colors min-h-[44px]
+                focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500
               "
             >
-              <BookOpen size={15} aria-hidden="true" />
-              {secondaryAction.label}
+              <RotateCcw size={15} aria-hidden="true" />
+              <span>{secondaryAction.label}</span>
             </button>
           )}
 
@@ -163,70 +163,66 @@ export function AIFeatureCard({
             disabled={action.disabled}
             title={action.disabled ? action.disabledReason : undefined}
             className="
-              w-full flex items-center justify-center gap-2
-              px-4 py-2.5 rounded-lg text-sm font-semibold
-              bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs
-              disabled:bg-slate-100 dark:disabled:bg-gray-800
-              disabled:text-slate-400 dark:disabled:text-gray-600
+              w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold
+              bg-[#1F3A5F] hover:bg-[#162C48] text-white
+              dark:bg-[#8FB0E0] dark:hover:bg-[#A6C0E8] dark:text-[#101418]
+              disabled:bg-[#F0EDE5] dark:disabled:bg-[#25282D]
+              disabled:text-[#5B6068] dark:disabled:text-[#A3A7AE]
               disabled:cursor-not-allowed
-              focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900
-              min-h-[44px] transition-colors
+              transition-colors shadow-xs min-h-[44px]
+              focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2F5D9E] dark:focus-visible:ring-[#A6C0E8]
             "
           >
-            <Sparkles size={15} aria-hidden="true" />
-            {action.label}
+            <span>{action.label}</span>
           </button>
         </div>
       </div>
     );
   }
 
+  // Disabled "coming soon" card
   return (
     <div
+      id={id}
+      tabIndex={id ? -1 : undefined}
       className="
-        relative flex flex-col gap-3 p-5 rounded-xl border
-        border-dashed border-gray-200 dark:border-gray-700
-        bg-gray-50/50 dark:bg-gray-900/30
-        opacity-75
+        relative flex flex-col gap-3.5 p-5 sm:p-6 rounded-xl border
+        border-[#DDD8CD] dark:border-[#34373D]
+        bg-[#F0EDE5]/40 dark:bg-[#1E2024]/60
+        opacity-75 focus:outline-none
       "
-      aria-disabled="true"
     >
-      {/* Coming soon badge */}
-      <span className="absolute top-3 right-3 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
-        <Sparkles size={10} />
+      <span className="absolute top-3 right-3 text-xs bg-[#F0EDE5] dark:bg-[#25282D] text-[#5B6068] dark:text-[#A3A7AE] font-medium px-2 py-0.5 rounded-full border border-[#DDD8CD] dark:border-[#34373D]">
         Coming soon
       </span>
 
       <div className="flex items-center gap-3">
-        <div className="w-9 h-9 rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 flex items-center justify-center">
+        <div className="w-10 h-10 rounded-lg bg-[#F0EDE5] dark:bg-[#25282D] border border-[#DDD8CD] dark:border-[#34373D] flex items-center justify-center shrink-0">
           {ICONS[icon]}
         </div>
         <div>
-          <h3 className="font-semibold text-sm text-gray-900 dark:text-white">{title}</h3>
-          <p className="text-xs text-gray-500 dark:text-gray-400">{description}</p>
+          <h3 className="font-serif font-semibold text-sm sm:text-base text-[#1F2328] dark:text-[#E8E6E1]">{title}</h3>
+          <p className="text-xs text-[#5B6068] dark:text-[#A3A7AE]">{description}</p>
         </div>
       </div>
 
-      <p className="text-xs text-gray-400 dark:text-gray-600 leading-relaxed">{detail}</p>
+      <p className="text-xs sm:text-sm text-[#5B6068] dark:text-[#A3A7AE] leading-relaxed">{detail}</p>
 
       {children}
 
-      <button
-        disabled
-        className="
-          mt-auto w-full flex items-center justify-center gap-2
-          px-3 py-2 rounded-lg text-sm font-medium
-          bg-gray-100 dark:bg-gray-800
-          text-gray-400 dark:text-gray-600
-          cursor-not-allowed
-          border border-gray-200 dark:border-gray-700
-        "
-        aria-disabled="true"
-        title="This feature is not yet available"
-      >
-        <Lock size={13} />
-        Not available yet
-      </button>
+      <div className="mt-auto pt-1">
+        <button
+          type="button"
+          disabled
+          className="
+            w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium
+            bg-[#F0EDE5] dark:bg-[#25282D] text-[#5B6068] dark:text-[#A3A7AE]
+            border border-[#DDD8CD] dark:border-[#34373D] cursor-not-allowed min-h-[44px]
+          "
+        >
+          <span>Coming soon</span>
+        </button>
+      </div>
     </div>
   );
 }

@@ -61,21 +61,21 @@ export function NoteCard({
       className={`
         group relative flex flex-col
         rounded-xl border p-4 sm:p-5 gap-3
-        bg-white dark:bg-gray-900
+        bg-[#FCFBF8] dark:bg-[#1E2024]
         transition-all duration-200
-        focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500
+        focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2F5D9E] dark:focus-visible:ring-[#A6C0E8]
         ${onSelectForStudy ? 'cursor-pointer' : ''}
         ${
           isSelectedForStudy
-            ? 'border-indigo-400 dark:border-indigo-600 ring-2 ring-indigo-500/25 shadow-sm bg-gradient-to-b from-indigo-50/30 to-white dark:from-indigo-950/20 dark:to-gray-900'
-            : 'border-slate-200/90 dark:border-gray-800 hover:border-slate-300 dark:hover:border-gray-700 hover:shadow-sm dark:hover:shadow-black/30'
+            ? 'border-l-4 border-l-[#1F3A5F] dark:border-l-[#8FB0E0] border-[#DDD8CD] dark:border-[#34373D] bg-[#F0EDE5]/70 dark:bg-[#25282D]/80 shadow-2xs'
+            : 'border-[#DDD8CD] dark:border-[#34373D] hover:border-slate-400 dark:hover:border-slate-500 hover:shadow-2xs'
         }
       `}
     >
       {/* Top right badges: Pin + Study Selection Indicator */}
       <div className="absolute top-3 right-3 flex items-center gap-1.5">
         {isSelectedForStudy && (
-          <span className="hidden sm:inline-flex items-center gap-1 text-[10px] font-semibold tracking-wider uppercase text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 px-2 py-0.5 rounded-md border border-indigo-200/70 dark:border-indigo-800/60">
+          <span className="hidden sm:inline-flex items-center gap-1 text-[10px] font-semibold tracking-wider uppercase text-[#1F3A5F] dark:text-[#8FB0E0] bg-[#E1E6ED] dark:bg-[#283345] px-2 py-0.5 rounded-md border border-[#1F3A5F]/20 dark:border-[#8FB0E0]/30">
             Active Study
           </span>
         )}
@@ -83,9 +83,9 @@ export function NoteCard({
           <span
             aria-label="Pinned note"
             title="Pinned to top"
-            className="text-indigo-600 dark:text-indigo-400 p-1"
+            className="text-[#1F3A5F] dark:text-[#8FB0E0] p-1"
           >
-            <Pin size={13} className="fill-indigo-600/20" />
+            <Pin size={13} className="fill-[#1F3A5F]/20 dark:fill-[#8FB0E0]/20" />
           </span>
         )}
       </div>
@@ -99,13 +99,13 @@ export function NoteCard({
       )}
 
       {/* Title */}
-      <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-sm sm:text-base leading-snug line-clamp-2 pr-6">
+      <h3 className="font-serif font-semibold text-[#1F2328] dark:text-[#E8E6E1] text-base leading-snug line-clamp-2 pr-6">
         {note.title}
       </h3>
 
       {/* Preview */}
       {preview && (
-        <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 line-clamp-3 leading-relaxed flex-1">
+        <p className="text-xs sm:text-sm text-[#5B6068] dark:text-[#A3A7AE] line-clamp-3 leading-relaxed flex-1">
           {preview}
         </p>
       )}
@@ -116,14 +116,14 @@ export function NoteCard({
           {note.tags.slice(0, 4).map((tag) => (
             <span
               key={tag}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] bg-slate-100 dark:bg-gray-800 text-slate-600 dark:text-slate-400 border border-slate-200/60 dark:border-gray-700/60"
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] bg-[#F0EDE5] dark:bg-[#25282D] text-[#5B6068] dark:text-[#A3A7AE] border border-[#DDD8CD] dark:border-[#34373D]"
             >
               <Tag size={9} />
               {tag}
             </span>
           ))}
           {note.tags.length > 4 && (
-            <span className="text-[11px] text-slate-400 dark:text-slate-500 font-medium">
+            <span className="text-[11px] text-[#5B6068] dark:text-[#A3A7AE] font-medium">
               +{note.tags.length - 4}
             </span>
           )}
@@ -131,10 +131,10 @@ export function NoteCard({
       )}
 
       {/* Footer */}
-      <div className="flex items-center justify-between mt-auto pt-2.5 border-t border-slate-100 dark:border-gray-800">
+      <div className="flex items-center justify-between mt-auto pt-2.5 border-t border-[#DDD8CD]/80 dark:border-[#34373D]/80">
         <time
           dateTime={new Date(note.updatedAt).toISOString()}
-          className="text-xs text-slate-500 dark:text-slate-500 font-medium"
+          className="text-xs text-[#5B6068] dark:text-[#A3A7AE] font-mono tabular-nums"
         >
           {formatDate(note.updatedAt)}
         </time>
@@ -151,11 +151,11 @@ export function NoteCard({
             title={note.isPinned ? 'Unpin' : 'Pin to top'}
             className={`
               min-w-[32px] min-h-[32px] p-1.5 rounded-lg transition-colors text-xs flex items-center justify-center
-              focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500
+              focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2F5D9E] dark:focus-visible:ring-[#A6C0E8]
               ${
                 note.isPinned
-                  ? 'text-indigo-600 bg-indigo-50 dark:bg-indigo-950/40'
-                  : 'text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/40'
+                  ? 'text-[#1F3A5F] bg-[#E1E6ED] dark:text-[#8FB0E0] dark:bg-[#283345]'
+                  : 'text-[#5B6068] hover:text-[#1F3A5F] hover:bg-[#F0EDE5] dark:text-[#A3A7AE] dark:hover:text-[#8FB0E0] dark:hover:bg-[#25282D]'
               }
             `}
           >
@@ -166,7 +166,7 @@ export function NoteCard({
             onClick={onEdit}
             aria-label="Edit note"
             title="Edit note"
-            className="min-w-[32px] min-h-[32px] p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40 transition-colors flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+            className="min-w-[32px] min-h-[32px] p-1.5 rounded-lg text-[#5B6068] hover:text-[#1F3A5F] hover:bg-[#F0EDE5] dark:text-[#A3A7AE] dark:hover:text-[#8FB0E0] dark:hover:bg-[#25282D] transition-colors flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2F5D9E] dark:focus-visible:ring-[#A6C0E8]"
           >
             <Pencil size={13} />
           </button>
@@ -175,7 +175,7 @@ export function NoteCard({
             onClick={onDelete}
             aria-label="Delete note"
             title="Delete note"
-            className="min-w-[32px] min-h-[32px] p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+            className="min-w-[32px] min-h-[32px] p-1.5 rounded-lg text-[#5B6068] hover:text-rose-600 hover:bg-rose-50 dark:text-[#A3A7AE] dark:hover:text-rose-400 dark:hover:bg-rose-950/40 transition-colors flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
           >
             <Trash2 size={13} />
           </button>
