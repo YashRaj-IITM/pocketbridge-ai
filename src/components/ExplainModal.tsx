@@ -299,22 +299,6 @@ export function ExplainModal({ note, onClose }: ExplainModalProps) {
 
         {/* Footer */}
         <div className="flex items-center justify-end gap-2.5 px-5 sm:px-6 py-3.5 sm:py-4 border-t border-[#DDD8CD] dark:border-[#34373D]">
-          {isBusy && (
-            <button
-              type="button"
-              onClick={onClose}
-              className="
-                inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg
-                text-[#5B6068] dark:text-[#A3A7AE]
-                hover:bg-[#F0EDE5] dark:hover:bg-[#25282D]
-                focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2F5D9E] dark:focus-visible:ring-[#A6C0E8]
-                transition-colors min-h-[40px]
-              "
-            >
-              Cancel
-            </button>
-          )}
-
           {!isBusy && (
             <button
               type="button"
@@ -346,7 +330,7 @@ export function ExplainModal({ note, onClose }: ExplainModalProps) {
               transition-colors min-h-[40px]
             "
           >
-            Close
+            {isBusy ? 'Cancel' : 'Close'}
           </button>
         </div>
       </div>
