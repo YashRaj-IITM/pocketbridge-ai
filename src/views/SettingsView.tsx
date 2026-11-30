@@ -76,21 +76,30 @@ export function SettingsView({
 }: SettingsViewProps) {
   const { theme, setTheme } = useTheme();
   const [confirmClear, setConfirmClear] = useState(false);
-  const [notesExported, setNotesExported] = useState(false);
-  const [subjectsExported, setSubjectsExported] = useState(false);
+  const [notesExporting, setNotesExporting] = useState(false);
+  const [subjectsExporting, setSubjectsExporting] = useState(false);
+  const [exportAnnouncement, setExportAnnouncement] = useState('');
   const size = storageEstimate(notes, subjects);
   const { result, check } = useAIDiagnostics();
 
   function handleExportNotes() {
     downloadJson(notes, 'pocketbridge-notes.json');
-    setNotesExported(true);
-    setTimeout(() => setNotesExported(false), 2000);
+    setNotesExporting(true);
+    setExportAnnouncement('Downloading notes');
+    setTimeout(() => {
+      setNotesExporting(false);
+      setExportAnnouncement('');
+    }, 2000);
   }
 
   function handleExportSubjects() {
     downloadJson(subjects, 'pocketbridge-subjects.json');
-    setSubjectsExported(true);
-    setTimeout(() => setSubjectsExported(false), 2000);
+    setSubjectsExporting(true);
+    setExportAnnouncement('Downloading subjects');
+    setTimeout(() => {
+      setSubjectsExporting(false);
+      setExportAnnouncement('');
+    }, 2000);
   }
 
   const isChecking = result.status === 'checking';
@@ -281,12 +290,17 @@ export function SettingsView({
               ))}
             </dl>
 
+            {/* Accessible status live region for export notifications */}
+            <div className="sr-only" role="status" aria-live="polite">
+              {exportAnnouncement}
+            </div>
+
             <div className="flex flex-wrap gap-2.5 pt-1">
               <button
                 type="button"
                 onClick={handleExportNotes}
                 disabled={notes.length === 0}
-                aria-label={notesExported ? 'Notes exported' : 'Export notes as JSON'}
+                aria-label={notesExporting ? 'Downloading notes' : 'Export notes as JSON'}
                 className="
                   flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold
                   bg-[#1F3A5F] hover:bg-[#162C48] text-white
@@ -295,10 +309,10 @@ export function SettingsView({
                   focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2F5D9E] dark:focus-visible:ring-[#A6C0E8]
                 "
               >
-                {notesExported ? (
+                {notesExporting ? (
                   <>
-                    <Check size={14} className="text-emerald-300" aria-hidden="true" />
-                    <span>Notes Exported!</span>
+                    <Download size={14} className="text-emerald-300 animate-pulse" aria-hidden="true" />
+                    <span>Downloading notes…</span>
                   </>
                 ) : (
                   <>
@@ -312,7 +326,7 @@ export function SettingsView({
                 type="button"
                 onClick={handleExportSubjects}
                 disabled={subjects.length === 0}
-                aria-label={subjectsExported ? 'Subjects exported' : 'Export subjects as JSON'}
+                aria-label={subjectsExporting ? 'Downloading subjects' : 'Export subjects as JSON'}
                 className="
                   flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium
                   border border-[#DDD8CD] dark:border-[#34373D]
@@ -322,10 +336,10 @@ export function SettingsView({
                   focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2F5D9E] dark:focus-visible:ring-[#A6C0E8]
                 "
               >
-                {subjectsExported ? (
+                {subjectsExporting ? (
                   <>
-                    <Check size={14} className="text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                    <span>Subjects Exported!</span>
+                    <Download size={14} className="text-emerald-600 dark:text-emerald-400 animate-pulse" aria-hidden="true" />
+                    <span>Downloading subjects…</span>
                   </>
                 ) : (
                   <>

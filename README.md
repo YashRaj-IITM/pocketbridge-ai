@@ -23,7 +23,7 @@ PocketBridge AI turns raw student notes into an integrated active-learning loop:
 - **Zero-AI Mistake Review:** Retrying missed quiz questions or re-reading saved flashcards runs entirely from local browser storage, incurring zero token costs, no additional AI-generation wait, and no new AI-generation request.
 - **Fail-Closed Storage Architecture:** Generated materials are strictly linked to existing local notes with fail-closed validation (`requireActiveNote`), preventing accidental overwrites or resurrection of deleted note data.
 - **Ink on Paper — Active Academic Workspace:** Designed for focused study with warm paper surfaces, refined ink typography, an active study workspace directly beneath the header, accessible keyboard navigation, and Leave Quiz progress safeguards.
-- **Tactile Button Microinteractions:** Universal 120ms transitions, 97.5% press compression, subtle hover states, accessible export confirmation, and full reduced-motion compliance.
+- **Tactile Microinteractions & Accessible Feedback:** Universal 120ms transitions, 97.5% press compression, subtle hover states, role="button" feedback, truthful download initiation announcements (`role="status"`), and full reduced-motion compliance.
 
 ---
 
@@ -45,7 +45,7 @@ PocketBridge AI turns raw student notes into an integrated active-learning loop:
 | **Note & Subject Management** | Create, edit, organize notes by subject with color-coded badges and icons | Browser-local persistence (`localStorage`) |
 | **Search, Tags & Pinned Notes** | Full-text instant search across titles and content, multi-tag filtering, pinned notes | In-memory indexing with local persistence |
 | **Reading Theme Controls** | Header quick-access popover + Settings radio group (Light, Dark, System) | Mutual exclusion theme engine (`src/lib/theme.ts`) |
-| **Tactile Microinteractions** | Restrained 97.5% click compression, 120ms transitions, accessible export feedback | CSS-first interactions with `prefers-reduced-motion` |
+| **Tactile Microinteractions** | Restrained 97.5% click compression, 120ms transitions, truthful download initiation feedback | CSS-first interactions with `prefers-reduced-motion` |
 | **Clean Note Previews** | Safe regex markdown cleaner stripping headings, fences, and math without HTML injection | `formatNotePreview.ts` with 10 unit tests |
 | **AI Explanations** | Concept breakdown with structured headings, bulleted lists, and comfortable reading measures | Hybrid inference: Chrome Gemini Nano or cloud Gemini |
 | **AI Flashcards (5 Cards)** | 5-card interactive deck with tap-to-flip feedback, progress indicators, and keyboard controls | Grammar-constrained fixed-field schema (`card1..card5`) |
@@ -204,22 +204,22 @@ npm run build
 
 ---
 
-## Genuine Entrant Contribution & Human Authorship
+## Entrant Contribution, Human Stewardship & AI Collaboration
 
 In accordance with official hackathon rules and integrity standards:
 
-1. **Original Product Vision & Architecture:**
-   - Conceived, architected, and directed by **Yash Raj** (Indian Institute of Technology Madras).
-   - Designed to solve a genuine student dilemma: converting passive, disposable chat-AI interactions into a permanent, structured active-learning workspace with zero-token review and verified provenance.
-2. **Product Management & Scope Governance:**
-   - Defined strict functional boundaries: client-side deterministic grading, local-first storage fail-closed architecture (`pb_study_materials_v1`), explicit on-device pre-warming gestures, and cancellation safeguards.
-   - Directed and evaluated three independent UX criticism audits (scoring 8.5, 7.4, and 8.6 out of 10) to eliminate wasted pinned-note space, bring buried AI tools to the top of the viewport, and establish the **Ink on Paper — Refined Academic Minimalism** aesthetic.
-3. **Engineering Specifications & Verification:**
-   - Authored all prompt constraints and structured schemas (`card1..card5` for flashcards, `{ question, answer, distractor1..3 }` for quizzes).
-   - Designed the 101-test automated verification suite covering edge cases, quote escaping, schema corruptions, and lifecycle race conditions.
-   - Configured Firebase App Check with reCAPTCHA Enterprise and enforced strict environment variable boundaries to protect API keys.
-4. **AI-Assisted Implementation Disclosure:**
-   - AI development tools (Google Antigravity, Claude, ChatGPT) were used as coding assistants and technical auditors under the entrant's continuous direction, review, and authorization. All code was subjected to automated compiler checks, unit test suites, and manual browser verification before production deployment.
+1. **Entrant Role & Product Stewardship:**
+   - The entrant defined the product vision, established requirements, directed iterative development, evaluated competing designs, commissioned independent UI/UX reviews, manually tested the application, and provided implementation feedback.
+   - Conceived to address a genuine student dilemma: converting disposable chat-AI sessions into an integrated active-learning workspace with local persistence, zero-token mistake reviews, and verifiable inference provenance.
+
+2. **Collaborative AI Tool Usage:**
+   - Google Antigravity, ChatGPT, Gemini, Claude, and Canva were used to assist with implementation, research, design exploration, technical review, and project planning.
+   - Code implementation, prompt engineering, structured schemas, tests, and documentation were produced iteratively through human direction and AI assistance.
+   - All code and assets were verified with TypeScript compilation, linting, a 101-test automated test suite, and manual browser testing across desktop and mobile viewports.
+
+3. **Independent Submission & Institutional Disclaimer:**
+   - PocketBridge AI is an independent hackathon entry created by Yash Raj, a student at IIT Madras, for the Google #BuildHybridAI 2026 Hackathon.
+   - This project is submitted in an individual capacity and carries no official institutional endorsement, sponsorship, or certification from IIT Madras.
 
 ---
 
