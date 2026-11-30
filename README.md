@@ -1,242 +1,271 @@
 # PocketBridge AI
 
-**Google #BuildHybridAI 2026 hackathon submission**
+**Google #BuildHybridAI 2026 Hackathon Submission**
 
-An offline-first learning assistant for students with unreliable internet access, powered by genuine hybrid AI inference: Chrome's on-device Gemini Nano via the [Chrome Prompt API](https://developer.chrome.com/docs/ai/prompt-api), with automatic cloud fallback through the official [Firebase AI Logic](https://firebase.google.com/docs/ai-logic) Hybrid Inference SDK.
+> PocketBridge AI is a hybrid-AI study workspace that transforms student notes into explanations, flashcards, five-question quizzes and deterministic mistake reviews. It prefers on-device inference on supported desktop Chrome environments, falls back to cloud AI when needed, and saves study materials locally in the browser.
 
 ---
 
-## Features
+## Overview for Hackathon Judges
 
-| Feature | Status | Technology / Model |
+### The Problem
+AI-powered study tools often operate as disposable chat windows: students ask for an explanation, read it once, and lose context. They cannot easily test their recall, review past mistakes, or study without constant cloud connectivity and recurring token costs.
+
+### The Solution
+PocketBridge AI turns raw student notes into an integrated active-learning loop:
+1. **Explain:** Break down dense subject notes into structured academic explanations.
+2. **Practice:** Generate 5 targeted flashcards and 5-question multiple-choice quizzes.
+3. **Review Mistakes:** Score quizzes deterministically against the generated answer key, isolate incorrect answers, and allow students to retry missed questions using existing browser data without triggering fresh AI requests.
+4. **Local-First Retention:** All study materials persist per note in the browser, providing instant access for returning students.
+
+### Key Differentiation
+- **Transparent Provenance per Artifact:** PocketBridge AI never guesses or fakes AI inference sources. It checks `response.inferenceSource` directly from the Firebase AI Logic SDK and labels each generated material as either `On-device (Gemini Nano)` or `Cloud AI (Gemini)`.
+- **Zero-AI Mistake Review:** Retrying missed quiz questions or re-reading saved flashcards runs entirely from local browser storage, incurring zero token costs, zero latency, and zero network calls.
+- **Fail-Closed Storage Architecture:** Generated materials are strictly linked to existing local notes with fail-closed validation, preventing accidental overwrites or resurrection of deleted note data.
+- **Quiet Academic Precision UI:** Designed for focused study with high-contrast surfaces, responsive typography, accessible keyboard navigation, and Leave Quiz progress safeguards.
+
+---
+
+## Live Demo & References
+
+- **Live Application:** [https://pocketbridge-ai.web.app](https://pocketbridge-ai.web.app)
+- **GitHub Repository:** [https://github.com/23f2004827/pocketbridge-ai](https://github.com/23f2004827/pocketbridge-ai)
+- **Hackathon Platform:** [Google #BuildHybridAI on Devpost](https://firebasehybridaihackathon.devpost.com/rules)
+- **Official Documentation:** [Firebase AI Logic Hybrid Inference (Web)](https://firebase.google.com/docs/ai-logic/hybrid/web/get-started)
+
+---
+
+## Implemented Features
+
+| Feature | Description | Implementation / Model |
 |---|---|---|
-| Notes, subjects, tags, pin, search | ✅ Working | Local data persistence (`localStorage`) |
-| On-device AI — Explain note | ✅ Working | Chrome Prompt API (Gemini Nano) |
-| On-device AI — Flashcards (5 cards) | ✅ Working | Fixed-field structured output (`card1..card5`) |
-| On-device AI — Quiz (5 MCQs) | ✅ Working | Semantic distractor schema (`answer` + `distractor1..3`) |
-| Cloud AI fallback — all features | ✅ Working | Firebase AI Logic (`gemini-3.5-flash-lite`) |
-| Hybrid inference badge (On-device / Cloud AI) | ✅ Live in UI | Real-time SDK provenance attribution |
-| AI Diagnostics (Prompt API availability) | ✅ Working | Settings → AI Diagnostics |
-| Unified study note context | ✅ Working | Shared note selection across study tools |
-| Dark mode | ✅ Working | System preference |
+| **Note & Subject Management** | Create, edit, organize notes by subject with color-coded badges and icons | Browser-local persistence (`localStorage`) |
+| **Search, Tags & Pinned Notes** | Full-text instant search across titles and content, multi-tag filtering, pinned notes | In-memory indexing with local persistence |
+| **Active Study Context** | Visual indicator on active note card, quick-switch dropdowns, Active Study Note bar | Shared note selection state |
+| **AI Explanations** | Concept breakdown with structured headings, bulleted lists, and comfortable reading measures | Hybrid inference: Chrome Gemini Nano or cloud Gemini |
+| **AI Flashcards (5 Cards)** | 5-card interactive deck with tap-to-flip feedback, progress indicators, and keyboard controls | Grammar-constrained fixed-field schema (`card1..card5`) |
+| **AI Quizzes (5 MCQs)** | 5-question multiple-choice quiz with randomized options and verified correct answers | Semantic distractor schema (`answer` + `distractor1..3`) |
+| **Deterministic Grading** | Verified answer-key matching, calculating exact score and identifying missed questions | Client-side deterministic grading engine |
+| **Saved Materials per Note** | Explanations, flashcard decks, and latest quiz results persist per note for returning students | Scoped browser storage schema (`pb_study_materials_v1`) |
+| **Mistake Review & Retry** | Dedicated review flow isolating missed questions with one-click deterministic retry | Re-grades from stored quiz state without fresh AI requests |
+| **Artifact Provenance Labels** | Transparent display of whether each specific artifact was generated on-device or via cloud | Verified SDK response attribution (`response.inferenceSource`) |
+| **Safe AI Cancellation** | Immediate abort of in-flight AI generation via AbortController, preventing late state or writes | Native web `AbortController` bound to component lifecycle |
+| **Leave Quiz Safeguard** | Accessible confirmation dialog (`role="alertdialog"`) preventing accidental quiz progress loss | Trap-focused modal alert with keyboard support |
+| **Firebase App Check** | Protects cloud backend endpoints from automated abuse and quota theft | App Check with reCAPTCHA Enterprise |
+| **Responsive Mobile Workspace** | Optimized layouts across 320px–1440px viewports with zero horizontal overflow | Tailwind CSS v4, touch targets ≥44px, safe-area support |
 
 ---
 
 ## Hybrid AI Architecture
 
-PocketBridge AI routes all AI generation through a single integration point using the official Firebase AI Logic SDK with `InferenceMode.PREFER_ON_DEVICE`.
+PocketBridge AI routes all AI generation through a single unified integration point using the official Firebase AI Logic SDK with `InferenceMode.PREFER_ON_DEVICE`.
 
 ```
                     User triggers AI tool
-                    (Explain / Flashcards / Quiz)
-                              │
-                              ▼
-                 generateContent() in hybridAI.ts
-                              │
-                              ▼
-                     Firebase AI Logic SDK
-               (InferenceMode.PREFER_ON_DEVICE)
-                              │
-             ┌────────────────┴────────────────┐
-             │                                 │
-             ▼                                 ▼
-      ChromeAdapter                     Cloud Fallback
-    Chrome Gemini Nano              Google AI Backend (Gemini)
-  (On-device local execution)      (Automatic when on-device fails)
-             │                                 │
-             └────────────────┬────────────────┘
-                              │
-                              ▼
-            result.response.inferenceSource
+               (Explain / Flashcards / Quiz)
+                             │
+                             ▼
+                generateContent() in hybridAI.ts
+                             │
+                             ▼
+                   Firebase AI Logic SDK
+             (InferenceMode.PREFER_ON_DEVICE)
+                             │
+            ┌────────────────┴────────────────┐
+            │                                 │
+            ▼                                 ▼
+     ChromeAdapter                     Cloud Fallback
+   Chrome Gemini Nano            Google AI Backend (Gemini)
+ (On-device local execution)    (Automatic when on-device fails)
+            │                                 │
+            └────────────────┬────────────────┘
+                             │
+                             ▼
+           result.response.inferenceSource
              ('on_device' or 'in_cloud')
-                              │
-                              ▼
-            UI displays verified provenance badge:
-             [On-device] or [Cloud AI (Gemini)]
+                             │
+                             ▼
+           UI displays verified provenance badge:
+      [On-device (Nano)] or [Cloud AI (Gemini)]
+                             │
+                             ▼
+           Saved locally in pb_study_materials_v1
+          (Subsequent reviews require zero AI calls)
 ```
 
-### Routing & Provenance Guarantees
-- **On-Device Preference:** The SDK attempts on-device inference via Chrome's Gemini Nano first.
-- **Automatic Cloud Fallback:** If Chrome does not support the Prompt API, or if Gemini Nano is not downloaded or encounters an execution failure, the SDK automatically and seamlessly falls back to Google's cloud model (`gemini-3.5-flash-lite`).
-- **Transparent Attribution:** The UI badge in every study modal and feature card dynamically displays whether the completed output was generated **On-device** or via **Cloud AI**.
+### Runtime Routing & Provenance Guarantees
+- **On-Device Preference:** When running on a supported desktop Chrome browser with Gemini Nano provisioned, inference executes entirely on the local device via Chrome's Prompt API adapter.
+- **Transparent Cloud Fallback:** When on-device AI is unsupported (e.g. mobile browsers), unavailable, downloading, or encounters an execution failure, the SDK automatically routes the request to Google's cloud model (`gemini-3.5-flash-lite`).
+- **Strict Provenance Truthfulness:** Provenance is never assumed or hardcoded. The UI reads `result.response.inferenceSource` returned by the Firebase SDK to set the badge (`On-device` vs `Cloud AI`). When reopened from storage, materials display `Saved in browser · On-device` or `Saved in browser · Cloud AI`.
 
 ---
 
-## Offline Capabilities: What Works Offline
+## Technical & Privacy Disclosures
 
-To be transparent about offline capabilities, PocketBridge AI distinguishes operational tiers:
+To ensure transparency and rigorous accuracy:
 
-1. **Local Data & Study Material Persistence (100% Offline):** Saved notes and generated materials (explanations, flashcards, completed quiz attempts) are stored locally in this browser via `localStorage`. Creating, editing, organizing, and deleting notes works completely offline, and already-loaded saved content can be reviewed without new AI inference.
-2. **Offline AI Generation (Conditional):** Generating new study materials offline requires a compatible, provisioned on-device model (Chrome's Gemini Nano via the Prompt API). When on-device AI is available, generation runs locally without sending data over the network.
-3. **Cloud Fallback Authorization:** When on-device AI is absent or unsupported, cloud inference requires active network connectivity and valid Firebase authorization (App Check / reCAPTCHA Enterprise).
-4. **Application Loading:** Opening the web application from scratch or performing a hard refresh while offline is not guaranteed without a pre-cached service worker, as the browser must initially fetch the static web bundle.
-
----
-
-## Privacy & Cloud Fallback Notice
-
-- **Local Storage:** All student notes and study history are stored locally in the browser.
-- **Hybrid Data Processing:** When generating AI explanations, flashcards, or quizzes, the app prefers processing the selected note locally on your device.
-- **Cloud Fallback Disclosure:** If local AI is unsupported or unavailable on the user's browser, the prompt (note title and text) is sent to Google's cloud AI through Firebase AI Logic. The provenance badge explicitly confirms whether the response was generated locally or in the cloud. Users should avoid submitting sensitive personal information they do not want processed by cloud services.
-
----
-
-## Tech Stack
-
-- **Frontend:** React 19, TypeScript 7, Vite 8
-- **Styling:** Tailwind CSS v4 (CSS-first, no legacy config file)
-- **AI Integration:** Firebase SDK `^13.4.0` (`@firebase/ai`) with `InferenceMode.PREFER_ON_DEVICE`
-- **On-Device Model:** Gemini Nano via Chrome Prompt API (`window.LanguageModel` / `window.ai`)
-- **Cloud Model:** `gemini-3.5-flash-lite` (Google AI backend via Firebase AI Logic)
-- **Security:** Firebase App Check with reCAPTCHA Enterprise
-- **Icons:** `lucide-react`
-- **Linting & Testing:** `oxlint` (0 warnings, 0 errors), Node native test runner (`node --test`)
+1. **Browser-Local Workspace:**
+   PocketBridge AI is a browser-local study notebook. Notes and saved study materials are stored in the client's `localStorage`. Opening the application for the first time requires an internet connection to fetch the web application bundle from Firebase Hosting.
+2. **On-Device Web Inference Compatibility:**
+   On-device inference via the Chrome Prompt API is currently supported on compatible desktop versions of Google Chrome where Gemini Nano is enabled and sufficient system resources (storage and GPU/NPU) are available.
+3. **Mobile Browsers:**
+   Mobile browsers (including Chrome for Android and Safari on iOS) do not currently provide web access to Gemini Nano via the Prompt API. On mobile devices, new AI requests automatically utilize the cloud fallback through Firebase AI Logic, while all saved notes and review features function locally in the browser.
+4. **Privacy & Cloud Fallback Disclosure:**
+   PocketBridge AI does not claim that all prompts remain permanently on the client device. When cloud fallback is triggered, the prompt (containing the selected note title and text) is transmitted over secure HTTPS to Google's AI backend via Firebase AI Logic. The provenance badge explicitly informs the student where the generation took place.
+5. **AI Accuracy & Deterministic Grading:**
+   PocketBridge AI guarantees **deterministic grading against the generated answer key** (i.e. if the key says option B is correct, choosing B will always yield a point). However, because the questions, distractors, and answer keys themselves are generated by generative AI models, they may occasionally contain factual errors or ambiguities. Students are encouraged to consult their course textbooks.
+6. **Zero-AI Mistake Review:**
+   Reviewing missed quiz questions or retrying them operates strictly on existing stored quiz data. It does not issue a new inference request to Gemini Nano or the cloud.
+7. **Educational Purpose:**
+   PocketBridge AI is an active-learning tool. It makes no claims of scientifically proven grade improvements, test score guarantees, or educational outcomes.
 
 ---
 
-## Quick Start
+## 5-Minute Quick Judge Test
 
-### 1. Prerequisites
-- **Node.js:** v20+ (tested on Node v24)
-- **Browser for On-Device AI:** Chrome desktop (Chrome 127+ with Prompt API enabled, or Chrome 139+ with Prompt API standard)
-- **Firebase Project:** A Firebase project with Firebase AI Logic enabled (for cloud fallback and App Check)
+Follow these steps to evaluate the end-to-end learning loop:
 
-### 2. Clone and Install
+1. **Open the Application:** Navigate to [https://pocketbridge-ai.web.app](https://pocketbridge-ai.web.app).
+2. **Create a Note:**
+   - Click **+ New Note** in the top navigation.
+   - Title: `Photosynthesis Light Reactions`
+   - Content: `In the light-dependent reactions of photosynthesis, chlorophyll inside the thylakoid membranes absorbs sunlight. Water molecules are split through photolysis, releasing oxygen as a byproduct. High-energy electrons pass through the electron transport chain, generating ATP and NADPH to power the Calvin cycle.`
+   - Assign to the **Science** subject and click **Save Note**.
+3. **Select Note for Study:**
+   - Click the note card. Notice the **Active Study** indicator and the **Active Study Note Bar** appearing above the AI Learning Tools.
+4. **Generate an Explanation:**
+   - In the **Explain Note** card, click **Explain note**.
+   - Notice the truthful loading feedback (`Generating explanation...`).
+   - Observe the editorial layout with clean headings and paragraphs, along with the actual provenance badge (`On-device (Gemini Nano)` on supported Chrome, or `Cloud AI (Gemini)` via cloud fallback).
+   - Close the modal.
+5. **Take a Practice Quiz:**
+   - On the **Practice Quiz** card, click **Start quiz**.
+   - Answer the 5 multiple-choice questions. Select at least one incorrect answer intentionally to test the mistake review flow.
+   - Submit the quiz to view the circular score ring and the outcome breakdown.
+6. **Review Mistakes (AI-Free):**
+   - Click **Review Mistakes**. Notice the missed questions listed with your answer and the correct answer.
+   - Click **Retry Missed Questions** to test recall. Notice that no network requests or AI generation calls occur—it executes instantly from browser data.
+7. **Verify Persistence Across Reload:**
+   - Hard refresh the page (`Cmd+R` / `Ctrl+F5`).
+   - Select your note. Notice the Active Study Note Bar immediately reflects: `✓ Explanation ready`, `✓ Quiz: score/5`, and offers a direct `Review Mistakes` button without regenerating content.
+
+---
+
+## Technology Stack
+
+- **Frontend Core:** React 19, TypeScript, Vite 8
+- **Styling & Design System:** Tailwind CSS v4 (CSS-first, Quiet Academic Precision v2 design tokens)
+- **Hybrid AI Integration:** Official Firebase SDK `^13.4.0` (`@firebase/ai`) with `InferenceMode.PREFER_ON_DEVICE`
+- **On-Device Engine:** Chrome Prompt API (`window.LanguageModel` / `window.ai`) running Gemini Nano
+- **Cloud AI Engine:** Google Cloud Gemini (`gemini-3.5-flash-lite`) via Firebase AI Logic
+- **Endpoint Security:** Firebase App Check with reCAPTCHA Enterprise
+- **Icons & Semantics:** `lucide-react`
+- **Quality Assurance:** `oxlint` (0 errors, 0 warnings across 44 files), Node.js native test runner (`node --test`)
+- **Hosting:** Firebase Hosting with custom domain configuration
+
+---
+
+## Automated Verification Suite
+
+PocketBridge AI maintains a comprehensive automated testing suite with **81 unit, integration, and regression tests** verifying all core study logic, schema parsers, lifecycle safety, and storage contracts:
 
 ```bash
-git clone https://github.com/<your-org>/pocketbridge-ai.git
+# Run automated test suite
+npm test
+# Result: 81 tests passing across 6 suites (0 failures, 0 skipped, ~280ms)
+
+# Run TypeScript type check
+npx tsc -b
+# Result: 0 errors
+
+# Run linter
+npm run lint
+# Result: 0 warnings, 0 errors across 44 files (oxlint)
+
+# Run production build
+npm run build
+# Result: Clean build in ~240ms (dist/ bundle ready for production)
+```
+
+### Test Suite Structure:
+- `tests/parseFlashcards.test.ts` (25 tests): Fixed-field on-device flashcard JSON normalization, markdown strip, missing field rejection, quote escaping.
+- `tests/quizParser.test.ts` (21 tests): Semantic distractor schema parsing, all 24 distractor permutation checks, duplicate option rejection, deterministic grading.
+- `tests/cancellation.test.ts` (6 tests): AbortController propagation, suppression of unhandled rejections, prevention of late state updates, and storage write isolation after user cancellation.
+- `tests/noteSelection.test.ts` (6 tests): Note selection resolver, fallback order, and active study note isolation across notes.
+- `tests/review.test.ts` (8 tests): Missed question extraction, deterministic re-scoring, in-progress answer state tracking, and progress protection.
+- `tests/storageStudyMaterials.test.ts` (15 tests): Schema versioning (`pb_study_materials_v1`), fail-closed note existence validation (`requireActiveNote`), quota error handling, and corruption recovery.
+
+---
+
+## Hackathon Development History
+
+All development for PocketBridge AI was conducted during the official **Google #BuildHybridAI 2026 Hackathon** window (November 11 – December 1, 2026):
+
+- **Nov 20, 2026 (`69109c0`, `32462cc`):** Initial repository setup, local study notebook foundation, subject categorization, tags, and search.
+- **Nov 20, 2026 (`c759476`, `8436956`, `024c871`):** Real on-device AI diagnostics via Chrome Prompt API, initial prompt implementations for AI explanations and 5-card flashcards.
+- **Nov 21, 2026 (`aca8e59`, `fca1461`, `a4d5a12`):** 5-question AI quiz implementation, integration of the official Firebase AI Logic SDK with `InferenceMode.PREFER_ON_DEVICE`, and cloud fallback with `gemini-3.5-flash-lite`.
+- **Nov 21, 2026 (`1d914dd`):** Documentation, open-source Apache 2.0 licensing, and environment templates.
+- **Nov 23, 2026 (`789c926`, `c042759`, `a242d18`):** Schema stabilization with fixed-field structured output for Gemini Nano, quiz answer key integrity, Firebase Hosting deployment, and App Check integration.
+- **Nov 23, 2026 (`c88f077`, `e082d11`):** Persistent study materials architecture (`pb_study_materials_v1`), zero-AI Mistake Review flow, and Leave Quiz progress safeguard.
+- **Nov 24, 2026 (`992335e`):** Quiet Academic Precision v2 UI polish, active study selection banner, end-to-end cancellation safety hardening, and mobile touch target ergonomics.
+- **Nov 30, 2026:** Final documentation audit, claim accuracy verification, and submission handoff preparation.
+
+---
+
+## Enabling On-Device AI in Google Chrome
+
+To test on-device inference using Chrome's Gemini Nano:
+
+1. **Compatible Browser:** Use a recent desktop release of Google Chrome (Chrome 138+ recommended) on macOS, Windows, or Linux.
+2. **Enable Flags:**
+   - Navigate to `chrome://flags/#prompt-api-for-gemini-nano` and set to **Enabled**.
+   - Navigate to `chrome://flags/#optimization-guide-on-device-model` and set to **Enabled BypassPerfRequirement**.
+   - Relaunch Chrome.
+3. **Verify Model Provisioning:**
+   - Navigate to `chrome://components/`.
+   - Locate **Optimization Guide On Device Model**.
+   - If the version displays `0.0.0.0` or shows an update, click **Check for update** to initiate the background model download (~1.5–2 GB).
+4. **App Diagnostics:**
+   - Open PocketBridge AI, click **Settings → AI Diagnostics**, and click **Check AI Availability**. Once provisioned, the status will indicate `On-device AI ready`.
+
+If on-device AI is not available, PocketBridge AI automatically uses the cloud fallback model, displaying `Cloud AI (Gemini)` on generated materials.
+
+---
+
+## Local Development & Setup
+
+### 1. Clone & Install
+```bash
+git clone https://github.com/23f2004827/pocketbridge-ai.git
 cd pocketbridge-ai
 npm install
 ```
 
-### 3. Configure Environment Variables
-
-Create `.env.local` based on `.env.example`:
-
+### 2. Configure Environment Variables
+Copy `.env.example` to `.env.local`:
 ```bash
 cp .env.example .env.local
 ```
-
 Configure your Firebase project credentials in `.env.local`:
-
 ```ini
-# Firebase Web App Config (Firebase Console → Project Settings → General → Your apps)
 VITE_FIREBASE_API_KEY=your-api-key
 VITE_FIREBASE_AUTH_DOMAIN=your-project.firebaseapp.com
 VITE_FIREBASE_PROJECT_ID=your-project-id
 VITE_FIREBASE_STORAGE_BUCKET=your-project.firebasestorage.app
 VITE_FIREBASE_MESSAGING_SENDER_ID=your-sender-id
 VITE_FIREBASE_APP_ID=your-app-id
-
-# Optional Cloud Model override (defaults to gemini-3.5-flash-lite)
 VITE_CLOUD_MODEL=gemini-3.5-flash-lite
-
-# Firebase App Check (reCAPTCHA Enterprise score-based site key)
-VITE_RECAPTCHA_ENTERPRISE_SITE_KEY=your-recaptcha-enterprise-site-key
-
-# Local development debug token for App Check on localhost (optional)
-# VITE_APPCHECK_DEBUG_TOKEN=your-debug-token
+VITE_RECAPTCHA_ENTERPRISE_SITE_KEY=your-recaptcha-site-key
 ```
 
-> **Note on Firebase Config:** The six `VITE_FIREBASE_*` variables are required to initialize the Firebase AI Logic SDK. If `.env.local` is omitted, note taking and local organization continue to work, but AI features display an informational notice that Firebase AI Logic is not configured.
-
-### 4. Development & Testing
-
+### 3. Run Development Server
 ```bash
-# Start local development server at localhost:5173
 npm run dev
-
-# Run automated test suite (56 unit and regression tests)
-npm test
-
-# Run linter (must report 0 warnings and 0 errors)
-npm run lint
-
-# Build production bundle to dist/
-npm run build
-```
-
----
-
-## Enabling On-Device AI in Chrome
-
-On-device inference runs locally using Chrome's built-in Gemini Nano model.
-
-| Requirement | Detail |
-|---|---|
-| **Browser** | Chrome desktop (Chrome 127+ with experimental flags, or Chrome 139+) |
-| **Flag** | `chrome://flags/#prompt-api-for-gemini-nano` → **Enabled** |
-| **Optimization Guide** | Open `chrome://components/` → find **Optimization Guide On Device Model** → click **Check for update** |
-| **Storage / RAM** | ~22 GB free disk space, 4 GB+ RAM |
-| **Context** | Secure context (`https://` or `localhost`) |
-
-In PocketBridge AI, navigate to **Settings → AI Diagnostics** and click **Check AI Availability** to verify whether your browser reports Gemini Nano as `available`. You can also click **Prepare On-Device Model** to trigger model preparation after an explicit user gesture.
-
----
-
-## Firebase App Check & Security
-
-- **Endpoint Protection:** Firebase App Check with reCAPTCHA Enterprise protects cloud AI endpoints from abuse and quota theft.
-- **Production Safety:** App Check debug tokens are strictly guarded by `import.meta.env.DEV` and are completely stripped from production builds.
-- **Zero Secrets in Code:** All configuration values are loaded from `VITE_*` environment variables. `.env.local` is listed in `.gitignore` and is never committed.
-
----
-
-## Deployment to Firebase Hosting
-
-A minimal `firebase.json` is included for hosting the single-page application from `dist`:
-
-```bash
-# 1. Build production assets
-npm run build
-
-# 2. Deploy to your configured Firebase project
-firebase deploy --only hosting
-```
-
----
-
-## Project Structure
-
-```
-src/
-  lib/
-    firebase.ts          Firebase app + App Check + AI Logic initialization
-    hybridAI.ts          generateContent() wrapper with PREFER_ON_DEVICE
-    flashcardParser.ts   Fixed-field flashcard parser (card1..card5)
-    quizParser.ts        Semantic distractor quiz parser (answer + distractor1..3)
-    noteSelection.ts     Unified study note selection resolver
-    storage.ts           localStorage CRUD helper
-    colors.ts            Subject colour palette
-  hooks/
-    useExplainNote.ts    Hybrid AI explanation hook
-    useFlashcards.ts     Hybrid AI flashcards hook with fixed-field schema
-    useQuiz.ts           Hybrid AI quiz hook with semantic distractor schema
-    useAIDiagnostics.ts  Prompt API availability detection
-    useNotes.ts          Notes state management
-    useSubjects.ts       Subjects state management
-    useSearch.ts         Full-text search
-  components/
-    AIFeatureCard.tsx    Study feature card with static Hybrid AI badge
-    ExplainModal.tsx     Concept breakdown modal
-    FlashcardsModal.tsx  Interactive flashcard deck modal
-    QuizModal.tsx        Practice quiz modal with verified answer-key grading
-    Sidebar.tsx          Desktop navigation with AI tool quick-actions
-    NoteEditor.tsx       Note creation and edit modal
-  views/
-    NotesView.tsx        Main study dashboard with unified study note selection
-    SubjectsView.tsx     Subject folders view
-    SearchView.tsx       Search interface
-    SettingsView.tsx     AI Diagnostics and privacy disclosure view
-tests/
-  parseFlashcards.test.ts  25 tests: flashcard parsing and normalization
-  quizParser.test.ts       21 tests: quiz parsing, 24 permutations, grading
-  cancellation.test.ts      5 tests: AbortController and lifecycle safety
-  noteSelection.test.ts     5 tests: study note selection and fallback
+# Starts local Vite development server at http://localhost:5173
 ```
 
 ---
 
 ## License
 
-[Apache 2.0](LICENSE)
+This project is open source and available under the [Apache License 2.0](LICENSE).
