@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "test": "node --experimental-strip-types --test tests/parseFlashcards.test.ts tests/cancellation.test.ts tests/quizParser.test.ts tests/noteSelection.test.ts tests/storageStudyMaterials.test.ts tests/review.test.ts",
+    "test": "node --experimental-strip-types --test tests/parseFlashcards.test.ts tests/cancellation.test.ts tests/quizParser.test.ts tests/noteSelection.test.ts tests/storageStudyMaterials.test.ts tests/review.test.ts tests/theme.test.ts",
     "preview": "vite preview"
   },
   "dependencies": {
