@@ -10,6 +10,7 @@ import { AIFeatureCard } from '../components/AIFeatureCard';
 import { ExplainModal } from '../components/ExplainModal';
 import { FlashcardsModal } from '../components/FlashcardsModal';
 import { QuizModal } from '../components/QuizModal';
+import { ThemeTogglePopover } from '../components/ThemeTogglePopover';
 import { resolveSelectedStudyNote } from '../lib/noteSelection';
 import { getStudyMaterialForNote } from '../lib/storage';
 import type { Note, Subject } from '../types';
@@ -140,6 +141,7 @@ export function NotesView({
             >
               <Search size={18} />
             </button>
+            <ThemeTogglePopover />
             <button
               type="button"
               onClick={() => { setEditingNote(null); setShowEditor(true); }}

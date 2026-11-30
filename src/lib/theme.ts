@@ -41,4 +41,9 @@ export function setStoredThemePreference(pref: ThemePreference): void {
     localStorage.setItem(THEME_STORAGE_KEY, pref);
   } catch {}
   applyTheme(pref);
+  if (typeof window !== 'undefined') {
+    try {
+      window.dispatchEvent(new CustomEvent('pb_theme_change', { detail: pref }));
+    } catch {}
+  }
 }

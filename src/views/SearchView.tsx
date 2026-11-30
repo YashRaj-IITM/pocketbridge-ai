@@ -6,6 +6,7 @@ import { Search, X } from 'lucide-react';
 import { NoteCard } from '../components/NoteCard';
 import { NoteEditor } from '../components/NoteEditor';
 import { ConfirmDelete } from '../components/ConfirmDelete';
+import { ThemeTogglePopover } from '../components/ThemeTogglePopover';
 import { useSearch } from '../hooks/useSearch';
 import type { Note, Subject } from '../types';
 
@@ -38,7 +39,10 @@ export function SearchView({
     <div className="flex-1 overflow-y-auto">
       {/* Search header */}
       <div className="sticky top-0 z-10 bg-[#F7F5F0] dark:bg-[#16171A] border-b border-[#DDD8CD] dark:border-[#34373D] px-6 py-4">
-        <h1 className="text-lg font-serif font-semibold text-[#1F2328] dark:text-[#E8E6E1] mb-3">Search</h1>
+        <div className="flex items-center justify-between mb-3">
+          <h1 className="text-lg font-serif font-semibold text-[#1F2328] dark:text-[#E8E6E1]">Search</h1>
+          <ThemeTogglePopover />
+        </div>
         <div className="relative">
           <Search
             size={16}

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Plus, Pencil, Trash2, FileText, FolderOpen } from 'lucide-react';
 import { Modal } from '../components/Modal';
 import { ConfirmDelete } from '../components/ConfirmDelete';
+import { ThemeTogglePopover } from '../components/ThemeTogglePopover';
 import { COLOR_MAP, COLOR_OPTIONS, SUBJECT_ICONS } from '../lib/colors';
 import type { Subject, SubjectColor } from '../types';
 
@@ -153,13 +154,16 @@ export function SubjectsView({
               {subjects.length} {subjects.length === 1 ? 'subject' : 'subjects'}
             </p>
           </div>
-          <button
-            onClick={() => setShowCreate(true)}
-            className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium bg-[#1F3A5F] hover:bg-[#162C48] text-white dark:bg-[#8FB0E0] dark:hover:bg-[#A6C0E8] dark:text-[#101418] transition-colors"
-          >
-            <Plus size={16} />
-            <span className="hidden sm:inline">New Subject</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <ThemeTogglePopover />
+            <button
+              onClick={() => setShowCreate(true)}
+              className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium bg-[#1F3A5F] hover:bg-[#162C48] text-white dark:bg-[#8FB0E0] dark:hover:bg-[#A6C0E8] dark:text-[#101418] transition-colors"
+            >
+              <Plus size={16} />
+              <span className="hidden sm:inline">New Subject</span>
+            </button>
+          </div>
         </div>
       </div>
 
