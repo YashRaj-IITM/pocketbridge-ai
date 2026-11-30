@@ -71,6 +71,7 @@ body {
   font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   background-color: var(--canvas);
   color: var(--text-primary);
+  overscroll-behavior: none;
 }
 
 #root {
@@ -78,6 +79,14 @@ body {
   height: 100%;
   height: 100dvh;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Smooth touch scrolling and overscroll isolation ─────── */
+.overflow-y-auto {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
 }
 
 /* ── Scrollbar styling ───────────────────────────────────── */

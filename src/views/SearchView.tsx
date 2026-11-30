@@ -36,9 +36,9 @@ export function SearchView({
   }
 
   return (
-    <div className="flex-1 overflow-y-auto">
+    <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
       {/* Search header */}
-      <div className="sticky top-0 z-10 bg-[#F7F5F0] dark:bg-[#16171A] border-b border-[#DDD8CD] dark:border-[#34373D] px-6 py-4">
+      <header className="shrink-0 z-10 bg-[#F7F5F0] dark:bg-[#16171A] border-b border-[#DDD8CD] dark:border-[#34373D] px-6 py-4">
         <div className="flex items-center justify-between mb-3">
           <h1 className="text-lg font-serif font-semibold text-[#1F2328] dark:text-[#E8E6E1]">Search</h1>
           <ThemeTogglePopover />
@@ -74,9 +74,9 @@ export function SearchView({
             </button>
           )}
         </div>
-      </div>
+      </header>
 
-      <div className="p-4 sm:p-6 pb-28 sm:pb-8">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain p-4 sm:p-6 pb-6 sm:pb-8">
         {!query ? (
           <div className="flex flex-col items-center justify-center py-20 text-center">
             <div className="w-16 h-16 rounded-2xl bg-[#F2EFE9] dark:bg-[#282A2F] flex items-center justify-center mb-4">

@@ -196,7 +196,7 @@ export function FlashcardsModal({ note, onClose }: FlashcardsModalProps) {
         "
       >
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 px-5 sm:px-6 py-4 sm:py-5 border-b border-[#DDD8CD] dark:border-[#34373D]">
+        <div className="shrink-0 flex items-start justify-between gap-4 px-5 sm:px-6 py-4 sm:py-5 border-b border-[#DDD8CD] dark:border-[#34373D]">
           <div className="flex items-start gap-3 min-w-0">
             <div className="w-10 h-10 shrink-0 rounded-xl bg-[#F0EDE5] dark:bg-[#25282D] border border-[#DDD8CD] dark:border-[#34373D] flex items-center justify-center">
               <Layers size={20} className="text-[#1F3A5F] dark:text-[#8FB0E0]" aria-hidden="true" />
@@ -244,7 +244,7 @@ export function FlashcardsModal({ note, onClose }: FlashcardsModalProps) {
         </div>
 
         {/* Body */}
-        <div id={bodyId} className="flex-1 overflow-y-auto px-5 sm:px-6 py-5 sm:py-6">
+        <div id={bodyId} className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain px-5 sm:px-6 py-5 sm:py-6">
           {(status === 'checking' || status === 'generating') && (
             <div
               role="status"

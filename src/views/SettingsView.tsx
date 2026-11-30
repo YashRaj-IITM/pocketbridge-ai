@@ -148,30 +148,30 @@ export function SettingsView({
     description: string;
     icon: typeof Sun;
   }> = [
-      {
-        id: 'light',
-        label: 'Light',
-        description: 'Warm paper background for daylight reading',
-        icon: Sun,
-      },
-      {
-        id: 'dark',
-        label: 'Dark',
-        description: 'Dark slate background for evening study',
-        icon: Moon,
-      },
-      {
-        id: 'system',
-        label: 'System',
-        description: 'Follow system appearance',
-        icon: Monitor,
-      },
-    ];
+    {
+      id: 'light',
+      label: 'Light',
+      description: 'Warm paper background for daylight reading',
+      icon: Sun,
+    },
+    {
+      id: 'dark',
+      label: 'Dark',
+      description: 'Dark slate background for evening study',
+      icon: Moon,
+    },
+    {
+      id: 'system',
+      label: 'System',
+      description: 'Follow system appearance',
+      icon: Monitor,
+    },
+  ];
 
   return (
-    <div className="flex-1 overflow-y-auto">
+    <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
       {/* Header */}
-      <div className="sticky top-0 z-10 bg-[#FCFBF8]/95 dark:bg-[#1E2024]/95 backdrop-blur-md border-b border-[#DDD8CD] dark:border-[#34373D] px-6 py-4">
+      <header className="shrink-0 z-10 bg-[#FCFBF8]/95 dark:bg-[#1E2024]/95 backdrop-blur-md border-b border-[#DDD8CD] dark:border-[#34373D] px-6 py-4">
         <div className="flex items-center justify-between gap-4">
           <div>
             <h1 className="font-serif font-semibold text-xl text-[#1F2328] dark:text-[#E8E6E1]">
@@ -183,9 +183,9 @@ export function SettingsView({
           </div>
           <ThemeTogglePopover />
         </div>
-      </div>
+      </header>
 
-      <div className="p-4 sm:p-6 pb-28 sm:pb-8 max-w-5xl mx-auto">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain p-4 sm:p-6 pb-6 sm:pb-8 max-w-5xl w-full mx-auto">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 items-start">
           {/* ── Left Column: Appearance & AI Diagnostics ── */}
           <div className="space-y-4 sm:space-y-5">
@@ -229,9 +229,10 @@ export function SettingsView({
                       onClick={() => setTheme(opt.id)}
                       className={`
                         flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border text-xs sm:text-sm font-semibold transition-all min-h-[42px]
-                        ${isActive
-                          ? 'border-[#1F3A5F] dark:border-[#8FB0E0] bg-[#E1E6ED] dark:bg-[#283345] text-[#1F3A5F] dark:text-[#8FB0E0] shadow-2xs'
-                          : 'border-[#DDD8CD] dark:border-[#34373D] text-[#5B6068] dark:text-[#A3A7AE] hover:bg-[#F0EDE5] dark:hover:bg-[#25282D] hover:text-[#1F2328] dark:hover:text-[#E8E6E1]'
+                        ${
+                          isActive
+                            ? 'border-[#1F3A5F] dark:border-[#8FB0E0] bg-[#E1E6ED] dark:bg-[#283345] text-[#1F3A5F] dark:text-[#8FB0E0] shadow-2xs'
+                            : 'border-[#DDD8CD] dark:border-[#34373D] text-[#5B6068] dark:text-[#A3A7AE] hover:bg-[#F0EDE5] dark:hover:bg-[#25282D] hover:text-[#1F2328] dark:hover:text-[#E8E6E1]'
                         }
                         focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2F5D9E] dark:focus-visible:ring-[#A6C0E8]
                       `}

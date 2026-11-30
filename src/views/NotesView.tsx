@@ -191,9 +191,9 @@ export function NotesView({
   }
 
   return (
-    <div className="flex-1 overflow-y-auto">
+    <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
       {/* Header */}
-      <div className="sticky top-0 z-10 bg-[#FCFBF8]/95 dark:bg-[#1E2024]/95 backdrop-blur-md border-b border-[#DDD8CD] dark:border-[#34373D] px-6 py-4">
+      <header className="shrink-0 z-10 bg-[#FCFBF8]/95 dark:bg-[#1E2024]/95 backdrop-blur-md border-b border-[#DDD8CD] dark:border-[#34373D] px-6 py-4">
         <div className="flex items-center justify-between gap-4">
           <div>
             <h1 className="font-serif text-xl font-semibold text-[#1F2328] dark:text-[#E8E6E1]">
@@ -236,9 +236,10 @@ export function NotesView({
             </button>
           </div>
         </div>
-      </div>
+      </header>
 
-      <div className="p-4 sm:p-6 pb-28 sm:pb-8 space-y-6">
+      {/* Scrollable workspace content */}
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain p-4 sm:p-6 pb-6 sm:pb-8 space-y-6">
         {/* Empty state */}
         {displayNotes.length === 0 && (
           <div className="flex flex-col items-center justify-center py-20 text-center">

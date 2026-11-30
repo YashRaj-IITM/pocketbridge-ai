@@ -174,7 +174,7 @@ export default function App() {
       />
 
       {/* Main content */}
-      <main className="flex-1 flex flex-col h-full min-h-0 overflow-hidden relative">
+      <main className="flex-1 min-h-0 flex flex-col overflow-hidden relative">
         {error && <ErrorBanner message={error} onDismiss={clearError} />}
 
         {view === 'notes' && (

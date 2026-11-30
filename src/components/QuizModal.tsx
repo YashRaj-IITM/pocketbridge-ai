@@ -488,7 +488,7 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
         )}
 
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-[#DDD8CD] dark:border-[#34373D]">
+        <div className="shrink-0 flex items-start justify-between gap-4 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-[#DDD8CD] dark:border-[#34373D]">
           <div className="flex items-start gap-3 min-w-0">
             <div className="w-9 h-9 shrink-0 rounded-lg bg-[#1F3A5F]/10 dark:bg-[#8FB0E0]/15 border border-[#DDD8CD] dark:border-[#34373D] flex items-center justify-center">
               <ClipboardCheck size={18} className="text-[#1F3A5F] dark:text-[#8FB0E0]" aria-hidden="true" />
@@ -542,7 +542,7 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
         </div>
 
         {/* Body */}
-        <div id={bodyId} className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 sm:py-5">
+        <div id={bodyId} className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain px-4 sm:px-6 py-4 sm:py-5">
           {(status === 'checking' || status === 'generating') && (
             <div
               role="status"

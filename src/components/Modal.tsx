@@ -55,11 +55,11 @@ export function Modal({ title, onClose, children, size = 'md' }: ModalProps) {
           bg-[#FCFBF8] dark:bg-[#1E2024]
           rounded-xl shadow-2xl
           border border-[#DDD8CD] dark:border-[#34373D]
-          flex flex-col max-h-[90vh]
+          flex flex-col max-h-[90dvh] sm:max-h-[88vh]
         `}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#DDD8CD] dark:border-[#34373D]">
+        <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[#DDD8CD] dark:border-[#34373D]">
           <h2 id="modal-title" className="text-base font-serif font-semibold text-[#1F2328] dark:text-[#E8E6E1]">
             {title}
           </h2>
@@ -73,7 +73,7 @@ export function Modal({ title, onClose, children, size = 'md' }: ModalProps) {
         </div>
 
         {/* Content */}
-        <div className="overflow-y-auto flex-1">{children}</div>
+        <div className="overflow-y-auto flex-1 min-h-0 overscroll-y-contain">{children}</div>
       </div>
     </div>
   );

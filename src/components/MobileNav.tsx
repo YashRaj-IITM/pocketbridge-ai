@@ -20,7 +20,7 @@ export function MobileNav({ view, onNavigate }: MobileNavProps) {
   return (
     <nav
       className="
-        md:hidden fixed bottom-0 inset-x-0 z-40
+        md:hidden shrink-0 w-full z-40
         bg-[#FCFBF8]/95 dark:bg-[#1E2024]/95 backdrop-blur-md
         border-t border-[#DDD8CD] dark:border-[#34373D]
         flex items-stretch
