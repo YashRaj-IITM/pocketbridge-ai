@@ -516,7 +516,7 @@ export function SettingsView({
               {[
                 { label: 'Event', value: 'Google #BuildHybridAI 2026' },
                 { label: 'Stack', value: 'React 19 · TypeScript · Firebase AI Logic' },
-                { label: 'Model', value: 'Gemini Nano (Local) / Gemini 2.5 Flash (Cloud)' },
+                { label: 'Model', value: 'Gemini Nano (Local) / Gemini 3.5 Flash Lite (Cloud)' },
                 { label: 'Release', value: '1.0.0 (Phase 17D Academic)' },
               ].map(({ label, value }) => (
                 <div key={label} className="p-2 rounded-md bg-[#F0EDE5]/50 dark:bg-[#25282D]/50 border border-[#DDD8CD]/50 dark:border-[#34373D]/50">
