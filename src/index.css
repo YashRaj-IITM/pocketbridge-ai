@@ -104,6 +104,29 @@ body {
   outline-offset: 2px;
 }
 
+/* ── Tactile button microinteractions ────────────────────── */
+button:not(:disabled) {
+  cursor: pointer;
+  touch-action: manipulation;
+  transition-property: color, background-color, border-color, transform, box-shadow, opacity;
+  transition-duration: 120ms;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+button:not(:disabled):active {
+  transform: scale(0.975);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button:not(:disabled) {
+    transition: none !important;
+    transform: none !important;
+  }
+  button:not(:disabled):active {
+    transform: none !important;
+  }
+}
+
 /* ── Spinner animation ───────────────────────────────────── */
 @keyframes spin {
   to { transform: rotate(360deg); }

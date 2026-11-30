@@ -76,8 +76,22 @@ export function SettingsView({
 }: SettingsViewProps) {
   const { theme, setTheme } = useTheme();
   const [confirmClear, setConfirmClear] = useState(false);
+  const [notesExported, setNotesExported] = useState(false);
+  const [subjectsExported, setSubjectsExported] = useState(false);
   const size = storageEstimate(notes, subjects);
   const { result, check } = useAIDiagnostics();
+
+  function handleExportNotes() {
+    downloadJson(notes, 'pocketbridge-notes.json');
+    setNotesExported(true);
+    setTimeout(() => setNotesExported(false), 2000);
+  }
+
+  function handleExportSubjects() {
+    downloadJson(subjects, 'pocketbridge-subjects.json');
+    setSubjectsExported(true);
+    setTimeout(() => setSubjectsExported(false), 2000);
+  }
 
   const isChecking = result.status === 'checking';
 
@@ -270,8 +284,9 @@ export function SettingsView({
             <div className="flex flex-wrap gap-2.5 pt-1">
               <button
                 type="button"
-                onClick={() => downloadJson(notes, 'pocketbridge-notes.json')}
+                onClick={handleExportNotes}
                 disabled={notes.length === 0}
+                aria-label={notesExported ? 'Notes exported' : 'Export notes as JSON'}
                 className="
                   flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold
                   bg-[#1F3A5F] hover:bg-[#162C48] text-white
@@ -280,14 +295,24 @@ export function SettingsView({
                   focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2F5D9E] dark:focus-visible:ring-[#A6C0E8]
                 "
               >
-                <Download size={14} />
-                <span>Export Notes ({notes.length})</span>
+                {notesExported ? (
+                  <>
+                    <Check size={14} className="text-emerald-300" aria-hidden="true" />
+                    <span>Notes Exported!</span>
+                  </>
+                ) : (
+                  <>
+                    <Download size={14} aria-hidden="true" />
+                    <span>Export Notes ({notes.length})</span>
+                  </>
+                )}
               </button>
 
               <button
                 type="button"
-                onClick={() => downloadJson(subjects, 'pocketbridge-subjects.json')}
+                onClick={handleExportSubjects}
                 disabled={subjects.length === 0}
+                aria-label={subjectsExported ? 'Subjects exported' : 'Export subjects as JSON'}
                 className="
                   flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium
                   border border-[#DDD8CD] dark:border-[#34373D]
@@ -297,8 +322,17 @@ export function SettingsView({
                   focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2F5D9E] dark:focus-visible:ring-[#A6C0E8]
                 "
               >
-                <Download size={14} />
-                <span>Export Subjects ({subjects.length})</span>
+                {subjectsExported ? (
+                  <>
+                    <Check size={14} className="text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                    <span>Subjects Exported!</span>
+                  </>
+                ) : (
+                  <>
+                    <Download size={14} aria-hidden="true" />
+                    <span>Export Subjects ({subjects.length})</span>
+                  </>
+                )}
               </button>
             </div>
           </div>
