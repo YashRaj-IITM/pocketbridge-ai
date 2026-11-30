@@ -45,6 +45,8 @@ export type StorageResult<T> =
 
 export type View = 'notes' | 'subjects' | 'search' | 'settings';
 
+export type ThemePreference = 'light' | 'dark' | 'system';
+
 // ── Persistent Study Materials ──────────────────────────────────────────────
 
 export type SavedProvenance = 'on-device' | 'cloud' | 'unknown';

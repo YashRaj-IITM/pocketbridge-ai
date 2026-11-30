@@ -52,21 +52,21 @@ export function Modal({ title, onClose, children, size = 'md' }: ModalProps) {
         ref={dialogRef}
         className={`
           relative w-full ${sizeClass}
-          bg-white dark:bg-gray-900
+          bg-[#FCFBF8] dark:bg-[#1E2024]
           rounded-xl shadow-2xl
-          border border-gray-200 dark:border-gray-800
+          border border-[#DDD8CD] dark:border-[#34373D]
           flex flex-col max-h-[90vh]
         `}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 dark:border-gray-800">
-          <h2 id="modal-title" className="text-base font-semibold text-gray-900 dark:text-white">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[#DDD8CD] dark:border-[#34373D]">
+          <h2 id="modal-title" className="text-base font-serif font-semibold text-[#1F2328] dark:text-[#E8E6E1]">
             {title}
           </h2>
           <button
             onClick={onClose}
             aria-label="Close"
-            className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-lg p-1 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+            className="text-[#8C929A] hover:text-[#1F2328] dark:text-[#60656C] dark:hover:text-[#E8E6E1] rounded-lg p-1 hover:bg-[#F2EFE9] dark:hover:bg-[#282A2F] transition-colors"
           >
             <X size={18} />
           </button>

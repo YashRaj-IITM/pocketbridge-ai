@@ -549,7 +549,7 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
               className="flex flex-col items-center gap-2 py-8 text-sm text-gray-600 dark:text-gray-300"
             >
               <div className="flex items-center gap-3">
-                <Loader2 size={18} className="animate-spin text-violet-500" aria-hidden="true" />
+                <Loader2 size={18} className="animate-spin text-[#1F3A5F] dark:text-[#8FB0E0]" aria-hidden="true" />
                 {status === 'checking'
                   ? 'Checking on-device AI availability…'
                   : `Generating ${QUIZ_QUESTION_COUNT} questions on your device…`}
@@ -581,7 +581,7 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
                         ? 'bg-emerald-500'
                         : 'bg-red-500'
                       : i === index
-                        ? 'bg-violet-500'
+                        ? 'bg-[#1F3A5F] dark:bg-[#8FB0E0]'
                         : 'bg-gray-200 dark:bg-gray-700';
                   return <div key={i} className={`h-1 flex-1 rounded-full transition-colors ${color}`} />;
                 })}
@@ -712,7 +712,7 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
                         score === total
                           ? 'text-emerald-500 dark:text-emerald-400'
                           : score >= 3
-                            ? 'text-violet-600 dark:text-violet-400'
+                            ? 'text-[#1F3A5F] dark:text-[#8FB0E0]'
                             : 'text-amber-500 dark:text-amber-400'
                       }`}
                     />
@@ -969,7 +969,7 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
                 >
                   <ArrowLeft size={14} /> Back to review
                 </button>
-                <span className="text-xs font-semibold uppercase tracking-wider text-violet-600 dark:text-violet-400">
+                <span className="text-xs font-semibold uppercase tracking-wider text-[#1F3A5F] dark:text-[#8FB0E0]">
                   Practice {retryIndex + 1} of {missedQuestions.length}
                 </span>
               </div>

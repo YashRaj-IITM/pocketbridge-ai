@@ -37,12 +37,12 @@ export function SearchView({
   return (
     <div className="flex-1 overflow-y-auto">
       {/* Search header */}
-      <div className="sticky top-0 z-10 bg-gray-50 dark:bg-gray-950 border-b border-gray-200 dark:border-gray-800 px-6 py-4">
-        <h1 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">Search</h1>
+      <div className="sticky top-0 z-10 bg-[#F7F5F0] dark:bg-[#16171A] border-b border-[#DDD8CD] dark:border-[#34373D] px-6 py-4">
+        <h1 className="text-lg font-serif font-semibold text-[#1F2328] dark:text-[#E8E6E1] mb-3">Search</h1>
         <div className="relative">
           <Search
             size={16}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8C929A] dark:text-[#60656C] pointer-events-none"
             aria-hidden="true"
           />
           <input
@@ -54,17 +54,17 @@ export function SearchView({
             aria-label="Search notes"
             className="
               w-full pl-9 pr-9 py-2.5 rounded-lg border text-sm
-              bg-white dark:bg-gray-800 text-gray-900 dark:text-white
-              placeholder-gray-400 dark:placeholder-gray-600
-              border-gray-300 dark:border-gray-700
-              focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent
+              bg-[#FCFBF8] dark:bg-[#1E2024] text-[#1F2328] dark:text-[#E8E6E1]
+              placeholder-[#8C929A] dark:placeholder-[#60656C]
+              border-[#DDD8CD] dark:border-[#34373D]
+              focus:outline-none focus:ring-2 focus:ring-[#1F3A5F] dark:focus:ring-[#8FB0E0] focus:border-transparent
             "
           />
           {query && (
             <button
               onClick={() => setQuery('')}
               aria-label="Clear search"
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8C929A] hover:text-[#1F2328] dark:hover:text-[#E8E6E1]"
             >
               <X size={16} />
             </button>
@@ -75,28 +75,28 @@ export function SearchView({
       <div className="p-6">
         {!query ? (
           <div className="flex flex-col items-center justify-center py-20 text-center">
-            <div className="w-16 h-16 rounded-2xl bg-gray-100 dark:bg-gray-800 flex items-center justify-center mb-4">
-              <Search size={28} className="text-gray-400" />
+            <div className="w-16 h-16 rounded-2xl bg-[#F2EFE9] dark:bg-[#282A2F] flex items-center justify-center mb-4">
+              <Search size={28} className="text-[#8C929A] dark:text-[#60656C]" />
             </div>
-            <h2 className="font-semibold text-gray-700 dark:text-gray-300 text-base mb-1">Search your notes</h2>
-            <p className="text-sm text-gray-400 dark:text-gray-500 max-w-xs">
+            <h2 className="font-serif font-semibold text-[#1F2328] dark:text-[#E8E6E1] text-base mb-1">Search your notes</h2>
+            <p className="text-sm text-[#6B7280] dark:text-[#9BA1A6] max-w-xs">
               Type above to search across all your notes, content and tags instantly.
             </p>
           </div>
         ) : results.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-center">
-            <div className="w-16 h-16 rounded-2xl bg-gray-100 dark:bg-gray-800 flex items-center justify-center mb-4">
-              <Search size={28} className="text-gray-400" />
+            <div className="w-16 h-16 rounded-2xl bg-[#F2EFE9] dark:bg-[#282A2F] flex items-center justify-center mb-4">
+              <Search size={28} className="text-[#8C929A] dark:text-[#60656C]" />
             </div>
-            <h2 className="font-semibold text-gray-700 dark:text-gray-300 text-base mb-1">No results found</h2>
-            <p className="text-sm text-gray-400 dark:text-gray-500 max-w-xs">
+            <h2 className="font-serif font-semibold text-[#1F2328] dark:text-[#E8E6E1] text-base mb-1">No results found</h2>
+            <p className="text-sm text-[#6B7280] dark:text-[#9BA1A6] max-w-xs">
               No notes matched "<strong>{query}</strong>". Try a different keyword.
             </p>
           </div>
         ) : (
           <div>
-            <p className="text-xs text-gray-400 dark:text-gray-500 mb-4">
-              {results.length} {results.length === 1 ? 'result' : 'results'} for "<strong className="text-gray-600 dark:text-gray-300">{query}</strong>"
+            <p className="text-xs text-[#6B7280] dark:text-[#9BA1A6] mb-4">
+              {results.length} {results.length === 1 ? 'result' : 'results'} for "<strong className="text-[#1F2328] dark:text-[#E8E6E1]">{query}</strong>"
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
               {results.map((note) => (

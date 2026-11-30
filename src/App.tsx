@@ -17,11 +17,13 @@ import { SearchView } from './views/SearchView';
 import { SettingsView } from './views/SettingsView';
 import { useNotes } from './hooks/useNotes';
 import { useSubjects } from './hooks/useSubjects';
+import { useTheme } from './hooks/useTheme';
 import { buildDefaultSubjects, buildWelcomeNote } from './lib/defaultData';
 import { saveNotes, saveSubjects, getNotes, getSubjects } from './lib/storage';
 import type { View } from './types';
 
 export default function App() {
+  useTheme();
   const {
     notes,
     error: noteError,

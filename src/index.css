@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --font-serif: Georgia, Cambria, "Times New Roman", Times, serif;
 }
@@ -18,8 +20,22 @@
   --focus-ring: #2F5D9E;
 }
 
+:root.dark {
+  --canvas: #16171A;
+  --surface: #1E2024;
+  --muted-surface: #25282D;
+  --border: #34373D;
+  --text-primary: #E8E6E1;
+  --text-secondary: #A3A7AE;
+  --accent: #8FB0E0;
+  --accent-hover: #A6C0E8;
+  --accent-soft: #283345;
+  --text-on-accent: #101418;
+  --focus-ring: #A6C0E8;
+}
+
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not(.light) {
     --canvas: #16171A;
     --surface: #1E2024;
     --muted-surface: #25282D;
