@@ -59,10 +59,15 @@ html {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+  height: 100%;
+  height: 100dvh;
 }
 
 body {
   margin: 0;
+  height: 100%;
+  height: 100dvh;
+  overflow: hidden;
   font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   background-color: var(--canvas);
   color: var(--text-primary);
@@ -70,7 +75,9 @@ body {
 
 #root {
   width: 100%;
-  min-height: 100vh;
+  height: 100%;
+  height: 100dvh;
+  overflow: hidden;
 }
 
 /* ── Scrollbar styling ───────────────────────────────────── */

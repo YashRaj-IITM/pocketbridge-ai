@@ -167,7 +167,7 @@ export function SubjectsView({
         </div>
       </div>
 
-      <div className="p-6">
+      <div className="p-4 sm:p-6 pb-28 sm:pb-8">
         {subjects.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-center">
             <div className="w-16 h-16 rounded-2xl bg-[#F2EFE9] dark:bg-[#282A2F] flex items-center justify-center mb-4">
@@ -195,7 +195,7 @@ export function SubjectsView({
                 <div
                   key={subject.id}
                   className={`
-                    group relative flex flex-col gap-4 p-5 rounded-xl border
+                    group relative flex flex-col gap-3 p-4 rounded-xl border
                     ${colors.bg} ${colors.border}
                     hover:shadow-md dark:hover:shadow-black/40
                     transition-all duration-200

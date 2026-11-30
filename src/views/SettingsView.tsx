@@ -185,7 +185,7 @@ export function SettingsView({
         </div>
       </div>
 
-      <div className="p-4 sm:p-6 max-w-5xl mx-auto">
+      <div className="p-4 sm:p-6 pb-28 sm:pb-8 max-w-5xl mx-auto">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 items-start">
           {/* ── Left Column: Appearance & AI Diagnostics ── */}
           <div className="space-y-4 sm:space-y-5">

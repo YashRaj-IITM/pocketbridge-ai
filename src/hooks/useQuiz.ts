@@ -33,6 +33,7 @@ import {
   QuizParseError,
   QUIZ_ON_DEVICE_OPTIONS,
   FIXED_FIELD_QUIZ_SCHEMA,
+  validateQuizQuestions,
   type QuizQuestion,
   type QuizParseErrorCode,
 } from '../lib/quizParser';
@@ -43,6 +44,7 @@ export {
   parseQuiz,
   QuizParseError,
   FIXED_FIELD_QUIZ_SCHEMA,
+  validateQuizQuestions,
   type QuizQuestion,
   type QuizParseErrorCode,
 };
@@ -63,6 +65,7 @@ export type QuizErrorCategory =
   | 'invalid_index'
   | 'duplicate_options'
   | 'duplicate_questions'
+  | 'corrupted_text'
   | 'unknown';
 
 export type QuizState = {
@@ -84,6 +87,8 @@ const SYSTEM_PROMPT = [
   'Cover different concepts from the note and do not invent facts.',
   'Write questions and choices concisely.',
   'For each question provide: the question, the single factually correct answer, and 3 plausible but incorrect distractors (distractor1, distractor2, distractor3).',
+  'All 4 choices (answer and distractors) must be of the exact same semantic type or category asked for in the question (e.g. if asking for a molecule, all choices must be molecules; if asking for a process, all choices must be processes; never mix different categories).',
+  'Write strictly the text of each choice. Never include schema keys, quotation marks, or field names (such as distractor1, distractor2, distractor3, answer, question) inside the text values.',
   'Ensure the distractors are distinct and non-overlapping. Never output duplicate options.',
   'Never generate numeric answer indices or pointers.',
   'Reply strictly in JSON with keys q1 through q5:',
@@ -181,16 +186,21 @@ async function generateQuiz(
   signal.throwIfAborted();
   onGenerating();
 
+  const startTime = performance.now();
+  let inferenceMs = 0;
+  let parseMs = 0;
   let rawText: string;
   let src: InferenceSource = null;
 
   try {
+    const infStart = performance.now();
     const result = await generateContent(
       buildPrompt(note),
       signal,
       QUIZ_GENERATION_CONFIG,
       QUIZ_ON_DEVICE_OPTIONS,
     );
+    inferenceMs = Math.round(performance.now() - infStart);
     signal.throwIfAborted();
 
     if (!result || !result.text) {
@@ -216,7 +226,20 @@ async function generateQuiz(
 
   // Parse and validate quiz — preserves inference source for diagnostics if parsing fails
   try {
+    const parseStart = performance.now();
     const parsed = parseQuiz(rawText);
+    parseMs = Math.round(performance.now() - parseStart);
+    const totalMs = Math.round(performance.now() - startTime);
+
+    if (import.meta.env.DEV) {
+      console.debug('[useQuiz] Quiz generation completed:', {
+        source: src,
+        totalMs,
+        inferenceMs,
+        parseMs,
+      });
+    }
+
     return {
       status: 'success',
       questions: shuffleQuestions(parsed),
@@ -227,6 +250,7 @@ async function generateQuiz(
   } catch (err) {
     signal.throwIfAborted();
     let errorCategory: QuizErrorCategory = 'unknown';
+    let errorMessage = toErrorMessage(err);
     if (err instanceof QuizParseError) {
       switch (err.code) {
         case 'EMPTY_RESPONSE':
@@ -252,12 +276,17 @@ async function generateQuiz(
         case 'DUPLICATE_QUESTIONS':
           errorCategory = 'duplicate_questions';
           break;
+        case 'CORRUPTED_TEXT':
+          errorCategory = 'corrupted_text';
+          errorMessage =
+            'The quiz choices contained invalid formatting fragments. Please retry to generate a fresh quiz.';
+          break;
       }
     }
     return {
       status: 'error',
       questions: null,
-      errorMessage: toErrorMessage(err),
+      errorMessage,
       source: src,
       errorCategory,
     };
@@ -271,17 +300,20 @@ export function useQuiz(
   const { title, content } = note;
   const [state, setState] = useState<QuizState>(() => {
     if (initialSaved) {
-      const src: InferenceSource =
-        initialSaved.source === 'on-device' ? 'on-device'
-        : initialSaved.source === 'cloud' ? 'cloud'
-        : null;
-      return {
-        status: 'success',
-        questions: initialSaved.questions,
-        errorMessage: null,
-        source: src,
-        errorCategory: null,
-      };
+      const validation = validateQuizQuestions(initialSaved.questions);
+      if (validation.valid) {
+        const src: InferenceSource =
+          initialSaved.source === 'on-device' ? 'on-device'
+          : initialSaved.source === 'cloud' ? 'cloud'
+          : null;
+        return {
+          status: 'success',
+          questions: initialSaved.questions,
+          errorMessage: null,
+          source: src,
+          errorCategory: null,
+        };
+      }
     }
     return CHECKING;
   });
@@ -289,7 +321,10 @@ export function useQuiz(
 
   useEffect(() => {
     // Zero AI calls when displaying saved quiz without user regenerate gesture
-    if (attempt === 0 && initialSaved) {
+    const hasValidInitial = Boolean(
+      initialSaved && validateQuizQuestions(initialSaved.questions).valid,
+    );
+    if (attempt === 0 && hasValidInitial) {
       return;
     }
 
@@ -327,7 +362,10 @@ export function useQuiz(
     setAttempt((n) => n + 1);
   }, [isBusy]);
 
-  const isFromSaved = attempt === 0 && Boolean(initialSaved) && state.status === 'success';
+  const isFromSaved =
+    attempt === 0 &&
+    Boolean(initialSaved && validateQuizQuestions(initialSaved.questions).valid) &&
+    state.status === 'success';
 
   return { state, isBusy, regenerate, isFromSaved };
 }

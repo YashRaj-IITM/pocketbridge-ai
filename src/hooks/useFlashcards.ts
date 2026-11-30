@@ -30,10 +30,11 @@ import {
   parseFlashcards,
   FlashcardParseError,
   FIXED_FIELD_SCHEMA,
+  validateFlashcards,
   type Flashcard,
 } from '../lib/flashcardParser';
 
-export { FLASHCARD_COUNT, parseFlashcards, type Flashcard };
+export { FLASHCARD_COUNT, parseFlashcards, validateFlashcards, type Flashcard };
 
 export type FlashcardsStatus =
   | 'checking'
@@ -48,6 +49,7 @@ export type FlashcardsErrorCategory =
   | 'json_parse_error'
   | 'invalid_card_count'
   | 'missing_fields'
+  | 'corrupted_text'
   | 'unknown';
 
 export type FlashcardsState = {
@@ -75,6 +77,7 @@ const SYSTEM_PROMPT = [
   'Base every card on the note, using widely known background only to clarify.',
   'Do not invent facts the note does not support.',
   'Use plain text only inside questions and answers: no markdown formatting.',
+  'Write strictly the question and answer text. Never include schema keys or quotation marks (such as front, back, question, answer) inside the text values.',
   'Output strictly valid RFC 8259 JSON. Do not include markdown code fences, commentary, or text before or after the JSON.',
   'Always escape double quotes inside text with a backslash. Do not use trailing commas.',
   'Reply strictly in JSON shape with keys card1 through card5:',
@@ -222,6 +225,9 @@ async function generateFlashcards(
         case 'MISSING_FIELDS':
           errorCategory = 'missing_fields';
           break;
+        case 'CORRUPTED_TEXT':
+          errorCategory = 'corrupted_text';
+          break;
       }
     }
     return {
@@ -241,17 +247,20 @@ export function useFlashcards(
   const { title, content, id: noteId, updatedAt: noteUpdatedAt } = note;
   const [state, setState] = useState<FlashcardsState>(() => {
     if (initialSaved) {
-      const src: InferenceSource =
-        initialSaved.source === 'on-device' ? 'on-device'
-        : initialSaved.source === 'cloud' ? 'cloud'
-        : null;
-      return {
-        status: 'success',
-        cards: initialSaved.cards,
-        errorMessage: null,
-        source: src,
-        errorCategory: null,
-      };
+      const validation = validateFlashcards(initialSaved.cards);
+      if (validation.valid) {
+        const src: InferenceSource =
+          initialSaved.source === 'on-device' ? 'on-device'
+          : initialSaved.source === 'cloud' ? 'cloud'
+          : null;
+        return {
+          status: 'success',
+          cards: initialSaved.cards,
+          errorMessage: null,
+          source: src,
+          errorCategory: null,
+        };
+      }
     }
     return CHECKING;
   });
@@ -259,7 +268,10 @@ export function useFlashcards(
 
   useEffect(() => {
     // Zero AI calls when displaying saved flashcards without user regenerate gesture
-    if (attempt === 0 && initialSaved) {
+    const hasValidInitial = Boolean(
+      initialSaved && validateFlashcards(initialSaved.cards).valid,
+    );
+    if (attempt === 0 && hasValidInitial) {
       return;
     }
 
@@ -317,7 +329,10 @@ export function useFlashcards(
     setAttempt((n) => n + 1);
   }, [isBusy]);
 
-  const isFromSaved = attempt === 0 && Boolean(initialSaved) && state.status === 'success';
+  const isFromSaved =
+    attempt === 0 &&
+    Boolean(initialSaved && validateFlashcards(initialSaved.cards).valid) &&
+    state.status === 'success';
 
   return { state, isBusy, regenerate, isFromSaved };
 }

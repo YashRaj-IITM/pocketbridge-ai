@@ -61,7 +61,8 @@ export type QuizParseErrorCode =
   | 'EMPTY_TEXT'
   | 'INVALID_INDEX'
   | 'DUPLICATE_OPTIONS'
-  | 'DUPLICATE_QUESTIONS';
+  | 'DUPLICATE_QUESTIONS'
+  | 'CORRUPTED_TEXT';
 
 export class QuizParseError extends Error {
   readonly code: QuizParseErrorCode;
@@ -71,6 +72,24 @@ export class QuizParseError extends Error {
     this.name = 'QuizParseError';
     this.code = code;
   }
+}
+
+/**
+ * Detects structural JSON leakage or leaked schema keys inside strings.
+ *
+ * Catches real-device Gemini Nano failure modes where model outputs schema
+ * fragments inside answer choices or questions, e.g.:
+ * - 'Four ATP molecules, distractor2":"One ATP molecule", distractor3":"Zero ATP molecules'
+ * - 'Water and Pyruvate, distractor3":"Carbon Dioxide and Pyruvate'
+ * - 'Electron acceptor, distractor3":"Glucose Oxidizer'
+ * - 'Mitochondria, distractor2":"Cytoplasm", distractor3":"Endoplasmic Reticulum'
+ */
+export const LEAKED_SCHEMA_REGEX =
+  /(?:distractor[1-3]|answer|question|options|correctIndex|q[1-5]|card[1-5])\s*"\s*:|"\s*(?:distractor[1-3]|answer|question|options|correctIndex|q[1-5]|card[1-5])\s*":?|,\s*(?:distractor[1-3]|answer|question)\b|"\s*,\s*"|"\s*:\s*"|\{\s*"|"\s*\}|\[\s*\{|\}\s*\]/i;
+
+export function hasStructuralJsonLeakage(text: string): boolean {
+  if (typeof text !== 'string') return true;
+  return LEAKED_SCHEMA_REGEX.test(text);
 }
 
 const normalized = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -190,6 +209,9 @@ export function parseFixedFieldQuiz(record: Record<string, unknown>): QuizQuesti
       throw new QuizParseError('EMPTY_TEXT', `Question "${key}" has empty or missing question text.`);
     }
     const question = qObj.question.trim();
+    if (hasStructuralJsonLeakage(question)) {
+      throw new QuizParseError('CORRUPTED_TEXT', `Question "${key}" contains leaked schema fields or malformed JSON.`);
+    }
     const normQ = normalized(question);
     if (seenQuestions.has(normQ)) {
       throw new QuizParseError('DUPLICATE_QUESTIONS', `Question "${key}" is repeated.`);
@@ -215,6 +237,12 @@ export function parseFixedFieldQuiz(record: Record<string, unknown>): QuizQuesti
         );
       }
       const optText = val.trim();
+      if (hasStructuralJsonLeakage(optText)) {
+        throw new QuizParseError(
+          'CORRUPTED_TEXT',
+          `Question "${key}" ${name} contains leaked schema fields or malformed JSON: "${optText}".`,
+        );
+      }
       const normOpt = normalized(optText);
       if (seenOptions.has(normOpt)) {
         throw new QuizParseError(
@@ -256,6 +284,9 @@ export function parseArrayQuiz(list: unknown[]): QuizQuestion[] {
       throw new QuizParseError('EMPTY_TEXT', `Question ${i + 1} has empty or missing question text.`);
     }
     const question = item.question.trim();
+    if (hasStructuralJsonLeakage(question)) {
+      throw new QuizParseError('CORRUPTED_TEXT', `Question ${i + 1} contains leaked schema fields or malformed JSON.`);
+    }
     const normQ = normalized(question);
     if (seenQuestions.has(normQ)) {
       throw new QuizParseError('DUPLICATE_QUESTIONS', `Question ${i + 1} is repeated.`);
@@ -292,6 +323,12 @@ export function parseArrayQuiz(list: unknown[]): QuizQuestion[] {
         throw new QuizParseError('EMPTY_TEXT', `Question ${i + 1} option ${optIdx + 1} is empty.`);
       }
       const optText = optVal.trim();
+      if (hasStructuralJsonLeakage(optText)) {
+        throw new QuizParseError(
+          'CORRUPTED_TEXT',
+          `Question ${i + 1} option ${optIdx + 1} contains leaked schema fields or malformed JSON: "${optText}".`,
+        );
+      }
       const normOpt = normalized(optText);
       if (seenOptions.has(normOpt)) {
         throw new QuizParseError('DUPLICATE_OPTIONS', `Question ${i + 1} has duplicate options.`);
@@ -315,6 +352,109 @@ export function parseArrayQuiz(list: unknown[]): QuizQuestion[] {
 }
 
 /**
+ * Validates any quiz questions list (from parsing, memory, or storage).
+ * Ensures exactly 5 questions, 4 options each, designated correctIndex 0..3,
+ * and zero leaked schema keys or JSON fragments.
+ */
+export function validateQuizQuestions(questions: unknown): {
+  valid: boolean;
+  reason?: string;
+  questions?: QuizQuestion[];
+} {
+  if (!Array.isArray(questions)) {
+    return { valid: false, reason: 'Questions must be an array.' };
+  }
+  if (questions.length !== QUIZ_QUESTION_COUNT) {
+    return {
+      valid: false,
+      reason: `Quiz must have exactly ${QUIZ_QUESTION_COUNT} questions, got ${questions.length}.`,
+    };
+  }
+
+  const seenQuestions = new Set<string>();
+  const validated: QuizQuestion[] = [];
+
+  for (let i = 0; i < questions.length; i++) {
+    const q = questions[i];
+    if (!isRecord(q)) {
+      return { valid: false, reason: `Question ${i + 1} is not an object.` };
+    }
+
+    if (typeof q.question !== 'string' || !q.question.trim()) {
+      return { valid: false, reason: `Question ${i + 1} text is empty or missing.` };
+    }
+    const qText = q.question.trim();
+    if (hasStructuralJsonLeakage(qText)) {
+      return {
+        valid: false,
+        reason: `Question ${i + 1} contains leaked schema syntax or malformed JSON.`,
+      };
+    }
+    const normQ = normalized(qText);
+    if (seenQuestions.has(normQ)) {
+      return { valid: false, reason: `Question ${i + 1} is a duplicate question.` };
+    }
+    seenQuestions.add(normQ);
+
+    if (!Array.isArray(q.options) || q.options.length !== QUIZ_OPTION_COUNT) {
+      return {
+        valid: false,
+        reason: `Question ${i + 1} must have exactly ${QUIZ_OPTION_COUNT} options.`,
+      };
+    }
+
+    const seenOptions = new Set<string>();
+    const options: string[] = [];
+    for (let optIdx = 0; optIdx < QUIZ_OPTION_COUNT; optIdx++) {
+      const opt = q.options[optIdx];
+      if (typeof opt !== 'string' || !opt.trim()) {
+        return {
+          valid: false,
+          reason: `Question ${i + 1} option ${optIdx + 1} is empty or missing.`,
+        };
+      }
+      const optText = opt.trim();
+      if (hasStructuralJsonLeakage(optText)) {
+        return {
+          valid: false,
+          reason: `Question ${i + 1} option ${optIdx + 1} contains leaked schema syntax or malformed JSON: "${optText}".`,
+        };
+      }
+      const normOpt = normalized(optText);
+      if (seenOptions.has(normOpt)) {
+        return {
+          valid: false,
+          reason: `Question ${i + 1} has duplicate option: "${optText}".`,
+        };
+      }
+      seenOptions.add(normOpt);
+      options.push(optText);
+    }
+
+    const correctIndex = q.correctIndex;
+    if (
+      typeof correctIndex !== 'number' ||
+      !Number.isInteger(correctIndex) ||
+      correctIndex < 0 ||
+      correctIndex >= QUIZ_OPTION_COUNT
+    ) {
+      return {
+        valid: false,
+        reason: `Question ${i + 1} has an invalid correctIndex: ${String(correctIndex)}.`,
+      };
+    }
+
+    validated.push({
+      question: qText,
+      options,
+      correctIndex,
+    });
+  }
+
+  return { valid: true, questions: validated };
+}
+
+/**
  * Validates parsed JSON structure and produces exactly five validated quiz questions.
  * Supports both on-device fixed-field format ({ q1..q5 }) and cloud array format
  * ({ questions: [...] } or bare [...]).
@@ -322,32 +462,38 @@ export function parseArrayQuiz(list: unknown[]): QuizQuestion[] {
  */
 export function parseQuiz(raw: string): QuizQuestion[] {
   const parsed = parseJsonLoosely(raw);
+  let questions: QuizQuestion[];
 
   if (isRecord(parsed)) {
     // 1. Check fixed-field q1..q5 shape
     if ('q1' in parsed || 'q2' in parsed || 'q3' in parsed || 'q4' in parsed || 'q5' in parsed) {
-      return parseFixedFieldQuiz(parsed);
-    }
-
-    // 2. Check { questions: [...] } wrapper
-    if ('questions' in parsed) {
+      questions = parseFixedFieldQuiz(parsed);
+    } else if ('questions' in parsed) {
+      // 2. Check { questions: [...] } wrapper
       const list = parsed.questions;
       if (Array.isArray(list)) {
-        return parseArrayQuiz(list);
+        questions = parseArrayQuiz(list);
+      } else {
+        throw new QuizParseError('NOT_AN_OBJECT', 'The "questions" property is not an array.');
       }
-      throw new QuizParseError('NOT_AN_OBJECT', 'The "questions" property is not an array.');
+    } else {
+      throw new QuizParseError(
+        'NOT_AN_OBJECT',
+        'The model returned an unrecognized JSON structure for the quiz.',
+      );
     }
-
-    throw new QuizParseError(
-      'NOT_AN_OBJECT',
-      'The model returned an unrecognized JSON structure for the quiz.',
-    );
+  } else if (Array.isArray(parsed)) {
+    // 3. Bare array [...]
+    questions = parseArrayQuiz(parsed);
+  } else {
+    throw new QuizParseError('NOT_AN_OBJECT', 'The model did not return a JSON object or array.');
   }
 
-  // 3. Bare array [...]
-  if (Array.isArray(parsed)) {
-    return parseArrayQuiz(parsed);
+  // Final fail-closed validation
+  const validation = validateQuizQuestions(questions);
+  if (!validation.valid) {
+    throw new QuizParseError('CORRUPTED_TEXT', validation.reason ?? 'Quiz validation failed.');
   }
 
-  throw new QuizParseError('NOT_AN_OBJECT', 'The model did not return a JSON object or array.');
+  return questions;
 }

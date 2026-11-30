@@ -76,7 +76,7 @@ export function SearchView({
         </div>
       </div>
 
-      <div className="p-6">
+      <div className="p-4 sm:p-6 pb-28 sm:pb-8">
         {!query ? (
           <div className="flex flex-col items-center justify-center py-20 text-center">
             <div className="w-16 h-16 rounded-2xl bg-[#F2EFE9] dark:bg-[#282A2F] flex items-center justify-center mb-4">

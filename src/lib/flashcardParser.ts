@@ -43,7 +43,8 @@ export type FlashcardParseErrorCode =
   | 'INVALID_JSON'
   | 'NOT_A_LIST'
   | 'INVALID_CARD_COUNT'
-  | 'MISSING_FIELDS';
+  | 'MISSING_FIELDS'
+  | 'CORRUPTED_TEXT';
 
 export class FlashcardParseError extends Error {
   readonly code: FlashcardParseErrorCode;
@@ -53,6 +54,14 @@ export class FlashcardParseError extends Error {
     this.name = 'FlashcardParseError';
     this.code = code;
   }
+}
+
+export const LEAKED_FLASHCARD_SCHEMA_REGEX =
+  /(?:card[1-5]|question|answer)\s*"\s*:|"\s*(?:card[1-5]|question|answer)\s*":?|,\s*(?:card[1-5]|question|answer)\b|"\s*,\s*"|"\s*:\s*"|\{\s*"|"\s*\}|\[\s*\{|\}\s*\]/i;
+
+export function hasFlashcardStructuralLeakage(text: string): boolean {
+  if (typeof text !== 'string') return true;
+  return LEAKED_FLASHCARD_SCHEMA_REGEX.test(text);
 }
 
 /**
@@ -261,6 +270,13 @@ function parseArrayCards(list: unknown[]): Flashcard[] {
       );
     }
 
+    if (hasFlashcardStructuralLeakage(question) || hasFlashcardStructuralLeakage(answer)) {
+      throw new FlashcardParseError(
+        'CORRUPTED_TEXT',
+        `Flashcard ${i + 1} contains leaked schema syntax or malformed JSON.`,
+      );
+    }
+
     return { question, answer };
   });
 }
@@ -286,10 +302,67 @@ function parseFixedFieldRecord(record: Record<string, unknown>): Flashcard[] {
         `Card ${key} has an empty question or answer.`,
       );
     }
+    if (hasFlashcardStructuralLeakage(question) || hasFlashcardStructuralLeakage(answer)) {
+      throw new FlashcardParseError(
+        'CORRUPTED_TEXT',
+        `Card ${key} contains leaked schema syntax or malformed JSON.`,
+      );
+    }
     cards.push({ question, answer });
   }
 
   return cards;
+}
+
+/**
+ * Validates any flashcards deck (from parsing, memory, or storage).
+ * Ensures exactly 5 cards, nonempty questions/answers, and zero structural JSON leakage.
+ */
+export function validateFlashcards(
+  cards: unknown,
+  options?: { allowVariableCount?: boolean },
+): {
+  valid: boolean;
+  reason?: string;
+  cards?: Flashcard[];
+} {
+  if (!Array.isArray(cards)) {
+    return { valid: false, reason: 'Cards must be an array.' };
+  }
+  if (!options?.allowVariableCount && cards.length !== FLASHCARD_COUNT) {
+    return {
+      valid: false,
+      reason: `Deck must have exactly ${FLASHCARD_COUNT} cards, got ${cards.length}.`,
+    };
+  }
+  if (options?.allowVariableCount && cards.length === 0) {
+    return {
+      valid: false,
+      reason: 'Deck must have at least 1 card.',
+    };
+  }
+
+  const validated: Flashcard[] = [];
+  for (let i = 0; i < cards.length; i++) {
+    const card = cards[i];
+    if (!isRecord(card)) {
+      return { valid: false, reason: `Card ${i + 1} is not an object.` };
+    }
+    const question = typeof card.question === 'string' ? card.question.trim() : '';
+    const answer = typeof card.answer === 'string' ? card.answer.trim() : '';
+    if (!question || !answer) {
+      return { valid: false, reason: `Card ${i + 1} has an empty question or answer.` };
+    }
+    if (hasFlashcardStructuralLeakage(question) || hasFlashcardStructuralLeakage(answer)) {
+      return {
+        valid: false,
+        reason: `Card ${i + 1} contains leaked schema syntax or malformed JSON.`,
+      };
+    }
+    validated.push({ question, answer });
+  }
+
+  return { valid: true, cards: validated };
 }
 
 /**

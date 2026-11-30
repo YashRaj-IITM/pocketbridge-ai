@@ -452,3 +452,84 @@ test('15. Deletion safety: storage failure preserves study materials without pre
   assert.ok(preserved);
   assert.strictEqual(preserved.explanation?.text, 'Essential explanation');
 });
+
+test('16. Sanitization safety: corrupted quiz attempt is dropped while preserving valid explanation and flashcards', () => {
+  const noteId = 'corrupted-quiz-note';
+  const corruptedRawStore = {
+    version: 1,
+    byNoteId: {
+      [noteId]: {
+        noteId,
+        updatedAt: 5000,
+        explanation: {
+          text: 'Valid photosynthesis explanation',
+          source: 'on-device',
+          generatedAt: 5000,
+          sourceNoteUpdatedAt: 4000,
+        },
+        flashcards: {
+          cards: [
+            { question: 'What is chlorophyll?', answer: 'A green pigment that absorbs light.' },
+            { question: 'Where is chlorophyll found?', answer: 'In the thylakoid membranes of chloroplasts.' },
+            { question: 'What gas is produced?', answer: 'Oxygen gas.' },
+            { question: 'What gas is consumed?', answer: 'Carbon dioxide.' },
+            { question: 'What sugar is synthesized?', answer: 'Glucose.' },
+          ],
+          source: 'on-device',
+          generatedAt: 5000,
+          sourceNoteUpdatedAt: 4000,
+        },
+        quiz: {
+          questions: [
+            {
+              question: 'What is produced during glycolysis?',
+              options: [
+                'Two ATP molecules',
+                'Four ATP molecules, distractor2":"One ATP molecule", distractor3":"Zero ATP molecules',
+                'One ATP molecule',
+                'Zero ATP molecules',
+              ],
+              correctIndex: 0,
+            },
+            {
+              question: 'Where does photosynthesis occur?',
+              options: ['Chloroplasts', 'Mitochondria', 'Nucleus', 'Ribosomes'],
+              correctIndex: 0,
+            },
+            {
+              question: 'Which gas is released?',
+              options: ['Oxygen', 'Nitrogen', 'Methane', 'Helium'],
+              correctIndex: 0,
+            },
+            {
+              question: 'What is the primary sugar?',
+              options: ['Glucose', 'Sucrose', 'Fructose', 'Lactose'],
+              correctIndex: 0,
+            },
+            {
+              question: 'Which light is absorbed most?',
+              options: ['Blue and red', 'Green only', 'Yellow only', 'Infrared'],
+              correctIndex: 0,
+            },
+          ],
+          answers: [0, 0, 0, 0, 0],
+          score: 5,
+          total: 5,
+          source: 'on-device',
+          generatedAt: 5000,
+          sourceNoteUpdatedAt: 4000,
+        },
+      },
+    },
+  };
+
+  const validated = validateStudyMaterialsStore(corruptedRawStore);
+  assert.ok(validated);
+  const entry = validated.byNoteId[noteId];
+  assert.ok(entry);
+  // Valid explanation and flashcards are strictly preserved
+  assert.strictEqual(entry.explanation?.text, 'Valid photosynthesis explanation');
+  assert.strictEqual(entry.flashcards?.cards.length, 5);
+  // The corrupted quiz attempt was purged
+  assert.strictEqual(entry.quiz, undefined);
+});

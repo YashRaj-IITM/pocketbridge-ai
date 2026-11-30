@@ -163,7 +163,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F7F5F0] dark:bg-[#16171A] text-[#1F2328] dark:text-[#E8E6E1] flex">
+    <div className="w-full h-full h-[100dvh] bg-[#F7F5F0] dark:bg-[#16171A] text-[#1F2328] dark:text-[#E8E6E1] flex flex-col md:flex-row overflow-hidden relative">
       {/* Desktop sidebar */}
       <Sidebar
         view={view}
@@ -174,7 +174,7 @@ export default function App() {
       />
 
       {/* Main content */}
-      <main className="flex-1 flex flex-col min-h-screen md:min-h-0 overflow-hidden">
+      <main className="flex-1 flex flex-col h-full min-h-0 overflow-hidden relative">
         {error && <ErrorBanner message={error} onDismiss={clearError} />}
 
         {view === 'notes' && (
@@ -223,11 +223,8 @@ export default function App() {
         )}
       </main>
 
-      {/* Mobile bottom nav — adds 64px of padding */}
+      {/* Mobile bottom nav */}
       <MobileNav view={view} onNavigate={handleNavigate} />
-
-      {/* Spacer for mobile nav on small screens */}
-      <div className="md:hidden h-16" aria-hidden="true" />
 
       {/* Global study modals triggered from any view via sidebar or active workspace */}
       {activeStudyModal?.type === 'explain' && (

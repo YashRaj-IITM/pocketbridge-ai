@@ -27,7 +27,7 @@ import {
   Cloud,
   ArrowLeft,
 } from 'lucide-react';
-import { useQuiz, QUIZ_QUESTION_COUNT } from '../hooks/useQuiz';
+import { useQuiz, QUIZ_QUESTION_COUNT, validateQuizQuestions } from '../hooks/useQuiz';
 import type { QuizStatus } from '../hooks/useQuiz';
 import type { Note, SavedProvenance } from '../types';
 import { getStudyMaterialForNote, updateStudyMaterialForNote } from '../lib/storage';
@@ -77,7 +77,11 @@ const CIRCLE_CIRCUMFERENCE = 2 * Math.PI * CIRCLE_RADIUS; // ~238.761
 
 export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalProps) {
   const initialSaved = useMemo(() => {
-    return getStudyMaterialForNote(note.id)?.quiz ?? null;
+    const raw = getStudyMaterialForNote(note.id)?.quiz ?? null;
+    if (!raw) return null;
+    const validation = validateQuizQuestions(raw.questions);
+    if (!validation.valid) return null;
+    return raw;
   }, [note.id]);
 
   const { state, isBusy, regenerate, isFromSaved } = useQuiz(note, initialSaved);
@@ -431,7 +435,7 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
         tabIndex={-1}
         onKeyDown={handleKeyDown}
         className="
-          relative w-full max-w-xl max-h-[90vh] flex flex-col rounded-xl border shadow-xl
+          relative w-full max-w-xl max-h-[90dvh] sm:max-h-[88vh] flex flex-col rounded-xl border shadow-xl
           bg-[#FCFBF8] dark:bg-[#1E2024]
           border-[#DDD8CD] dark:border-[#34373D]
           focus:outline-none
@@ -822,7 +826,14 @@ export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalPr
                             <span className="sr-only">{right ? 'Correct. ' : 'Incorrect. '}</span>
                             {i + 1}. {q.question}
                           </p>
-                          {!right && (
+                          {right ? (
+                            <div className="mt-1.5 space-y-1 text-xs">
+                              <p className="text-emerald-700 dark:text-emerald-400 break-words">
+                                <span className="font-medium">Selected correct answer:</span>{' '}
+                                {LETTERS[q.correctIndex]}. {q.options[q.correctIndex]}
+                              </p>
+                            </div>
+                          ) : (
                             <div className="mt-1.5 space-y-1 text-xs">
                               <p className="text-rose-600 dark:text-rose-400 break-words">
                                 <span className="font-medium">Your answer:</span>{' '}

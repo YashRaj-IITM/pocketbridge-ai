@@ -10,6 +10,8 @@ import type {
   SavedStudyMaterial,
   StudyMaterialsStore,
 } from '../types';
+import { validateQuizQuestions } from './quizParser.ts';
+import { validateFlashcards } from './flashcardParser.ts';
 
 export const KEYS = {
   NOTES: 'pb_notes_v1',
@@ -71,34 +73,6 @@ function createEmptyStudyMaterialsStore(): StudyMaterialsStore {
   return { version: 1, byNoteId: {} };
 }
 
-function isValidMaterial(val: unknown): val is SavedStudyMaterial {
-  if (!val || typeof val !== 'object') return false;
-  const m = val as Record<string, unknown>;
-  if (typeof m.noteId !== 'string' || typeof m.updatedAt !== 'number') return false;
-
-  if (m.explanation) {
-    const e = m.explanation as Record<string, unknown>;
-    if (typeof e.text !== 'string' || typeof e.generatedAt !== 'number') return false;
-  }
-  if (m.flashcards) {
-    const f = m.flashcards as Record<string, unknown>;
-    if (!Array.isArray(f.cards) || typeof f.generatedAt !== 'number') return false;
-  }
-  if (m.quiz) {
-    const q = m.quiz as Record<string, unknown>;
-    if (
-      !Array.isArray(q.questions) ||
-      !Array.isArray(q.answers) ||
-      typeof q.score !== 'number' ||
-      typeof q.total !== 'number' ||
-      typeof q.completedAt !== 'number'
-    ) {
-      return false;
-    }
-  }
-  return true;
-}
-
 export function validateStudyMaterialsStore(raw: unknown): StudyMaterialsStore | null {
   if (!raw || typeof raw !== 'object') return null;
   const s = raw as Record<string, unknown>;
@@ -107,9 +81,52 @@ export function validateStudyMaterialsStore(raw: unknown): StudyMaterialsStore |
   const validatedByNoteId: Record<string, SavedStudyMaterial> = {};
   const entries = Object.entries(s.byNoteId as Record<string, unknown>);
   for (const [key, val] of entries) {
-    if (isValidMaterial(val) && val.noteId === key) {
-      validatedByNoteId[key] = val;
+    if (!val || typeof val !== 'object') continue;
+    const m = val as Record<string, unknown>;
+    if (typeof m.noteId !== 'string' || m.noteId !== key) continue;
+    if (typeof m.updatedAt !== 'number') continue;
+
+    const sanitized: SavedStudyMaterial = {
+      noteId: m.noteId,
+      updatedAt: m.updatedAt,
+    };
+
+    // Explanation validation
+    if (m.explanation && typeof m.explanation === 'object') {
+      const e = m.explanation as Record<string, unknown>;
+      if (typeof e.text === 'string' && typeof e.generatedAt === 'number') {
+        sanitized.explanation = m.explanation as SavedStudyMaterial['explanation'];
+      }
     }
+
+    // Flashcards validation
+    if (m.flashcards && typeof m.flashcards === 'object') {
+      const f = m.flashcards as Record<string, unknown>;
+      if (
+        Array.isArray(f.cards) &&
+        typeof f.generatedAt === 'number' &&
+        validateFlashcards(f.cards, { allowVariableCount: true }).valid
+      ) {
+        sanitized.flashcards = m.flashcards as SavedStudyMaterial['flashcards'];
+      }
+    }
+
+    // Quiz validation: drop corrupted quiz without erasing explanation/flashcards or note
+    if (m.quiz && typeof m.quiz === 'object') {
+      const q = m.quiz as Record<string, unknown>;
+      if (
+        Array.isArray(q.questions) &&
+        Array.isArray(q.answers) &&
+        typeof q.score === 'number' &&
+        typeof q.total === 'number' &&
+        typeof q.completedAt === 'number' &&
+        validateQuizQuestions(q.questions).valid
+      ) {
+        sanitized.quiz = m.quiz as SavedStudyMaterial['quiz'];
+      }
+    }
+
+    validatedByNoteId[key] = sanitized;
   }
 
   return { version: 1, byNoteId: validatedByNoteId };

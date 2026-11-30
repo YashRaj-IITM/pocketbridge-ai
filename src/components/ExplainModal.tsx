@@ -55,7 +55,62 @@ function SourceLabel({ source, isSaved }: { source: InferenceSource; isSaved?: b
   return null;
 }
 
-function renderEditorialExplanation(text: string) {
+/**
+ * Strips conversational preamble ("Sure, here is...", "Certainly! ...") and
+ * sign-offs ("Hope this helps!", "Happy studying!") from model output.
+ */
+function cleanExplanationText(raw: string): string {
+  let text = raw.trim();
+  // Strip common conversational preambles
+  text = text.replace(
+    /^(?:sure!?|certainly!?|here (?:is|are)|here's|below is|i'd be happy to explain)[^:\n]*:?\s*\n*/i,
+    '',
+  );
+  // Strip trailing conversational sign-offs
+  text = text.replace(
+    /\n*\s*(?:hope this helps|let me know if you have any questions|happy studying!?|good luck!?)[^.\n]*\.?$/i,
+    '',
+  );
+  return text.trim();
+}
+
+/**
+ * Safely parse inline markdown formatting: **bold**, `code`, *italic*.
+ * Returns an array of React nodes without using dangerouslySetInnerHTML.
+ */
+function renderInlineFormatting(text: string): React.ReactNode {
+  const tokens = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g);
+  return tokens.map((token, idx) => {
+    if (token.startsWith('**') && token.endsWith('**') && token.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold text-[#1F2328] dark:text-[#E8E6E1]">
+          {token.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (token.startsWith('`') && token.endsWith('`') && token.length > 2) {
+      return (
+        <code
+          key={idx}
+          className="px-1 py-0.5 rounded text-xs font-mono bg-[#F0EDE5] dark:bg-[#25282D] text-[#1F3A5F] dark:text-[#8FB0E0] border border-[#DDD8CD] dark:border-[#34373D]"
+        >
+          {token.slice(1, -1)}
+        </code>
+      );
+    }
+    if (token.startsWith('*') && token.endsWith('*') && token.length > 2) {
+      return (
+        <em key={idx} className="italic">
+          {token.slice(1, -1)}
+        </em>
+      );
+    }
+    return token;
+  });
+}
+
+function renderEditorialExplanation(rawText: string) {
+  const text = cleanExplanationText(rawText);
   const paragraphs = text.split(/\n\s*\n/);
   return (
     <div className="space-y-4 max-w-[68ch] text-[#1F2328] dark:text-[#E8E6E1] text-sm sm:text-base leading-relaxed">
@@ -70,7 +125,7 @@ function renderEditorialExplanation(text: string) {
               key={pIdx}
               className="font-serif text-sm sm:text-base font-semibold text-[#1F2328] dark:text-[#E8E6E1] pt-3 border-b border-[#DDD8CD] dark:border-[#34373D] pb-1"
             >
-              {headingText}
+              {renderInlineFormatting(headingText)}
             </h4>
           );
         }
@@ -84,7 +139,7 @@ function renderEditorialExplanation(text: string) {
             <ul key={pIdx} className="space-y-1.5 my-2 pl-4 list-disc list-outside marker:text-[#1F3A5F] dark:marker:text-[#8FB0E0]">
               {lines.map((l, lIdx) => (
                 <li key={lIdx} className="pl-1">
-                  {l.replace(/^\s*[-*•]\s+/, '')}
+                  {renderInlineFormatting(l.replace(/^\s*[-*•]\s+/, ''))}
                 </li>
               ))}
             </ul>
@@ -96,7 +151,7 @@ function renderEditorialExplanation(text: string) {
             <ol key={pIdx} className="space-y-1.5 my-2 pl-4 list-decimal list-outside marker:text-[#1F3A5F] dark:marker:text-[#8FB0E0] font-normal">
               {lines.map((l, lIdx) => (
                 <li key={lIdx} className="pl-1">
-                  {l.replace(/^\s*\d+\.\s+/, '')}
+                  {renderInlineFormatting(l.replace(/^\s*\d+\.\s+/, ''))}
                 </li>
               ))}
             </ol>
@@ -105,7 +160,7 @@ function renderEditorialExplanation(text: string) {
 
         return (
           <p key={pIdx} className="break-words">
-            {trimmed}
+            {renderInlineFormatting(trimmed)}
           </p>
         );
       })}
@@ -192,7 +247,7 @@ export function ExplainModal({ note, onClose }: ExplainModalProps) {
         tabIndex={-1}
         onKeyDown={handleKeyDown}
         className="
-          w-full max-w-2xl max-h-[88vh] flex flex-col rounded-xl sm:rounded-2xl border shadow-lg
+          w-full max-w-2xl max-h-[90dvh] sm:max-h-[88vh] flex flex-col rounded-xl sm:rounded-2xl border shadow-lg
           bg-[#FCFBF8] dark:bg-[#1E2024]
           border-[#DDD8CD] dark:border-[#34373D]
           focus:outline-none

@@ -27,7 +27,7 @@ import {
   Cloud,
   Check,
 } from 'lucide-react';
-import { useFlashcards, FLASHCARD_COUNT } from '../hooks/useFlashcards';
+import { useFlashcards, FLASHCARD_COUNT, validateFlashcards } from '../hooks/useFlashcards';
 import type { FlashcardsStatus } from '../hooks/useFlashcards';
 import type { Note } from '../types';
 import { getStudyMaterialForNote } from '../lib/storage';
@@ -56,7 +56,11 @@ const FACE_BASE =
 
 export function FlashcardsModal({ note, onClose }: FlashcardsModalProps) {
   const initialSaved = useMemo(() => {
-    return getStudyMaterialForNote(note.id)?.flashcards ?? null;
+    const raw = getStudyMaterialForNote(note.id)?.flashcards ?? null;
+    if (!raw) return null;
+    const validation = validateFlashcards(raw.cards);
+    if (!validation.valid) return null;
+    return raw;
   }, [note.id]);
 
   const { state, isBusy, regenerate, isFromSaved } = useFlashcards(note, initialSaved);
@@ -189,7 +193,7 @@ export function FlashcardsModal({ note, onClose }: FlashcardsModalProps) {
         tabIndex={-1}
         onKeyDown={handleKeyDown}
         className="
-          w-full max-w-xl max-h-[90vh] flex flex-col rounded-xl sm:rounded-2xl border shadow-lg
+          w-full max-w-xl max-h-[90dvh] sm:max-h-[88vh] flex flex-col rounded-xl sm:rounded-2xl border shadow-lg
           bg-[#FCFBF8] dark:bg-[#1E2024]
           border-[#DDD8CD] dark:border-[#34373D]
           focus:outline-none

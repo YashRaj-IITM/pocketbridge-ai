@@ -13,6 +13,8 @@ import {
   QUIZ_OPTION_COUNT,
   FIXED_FIELD_QUIZ_QUESTION,
   FIXED_FIELD_QUIZ_SCHEMA,
+  hasStructuralJsonLeakage,
+  validateQuizQuestions,
   type QuizQuestion,
 } from '../src/lib/quizParser.ts';
 
@@ -385,4 +387,146 @@ test('deterministic grading and score calculation matches selected answer indice
       `Question ${i + 1} review must show original answer "${questions[i].options[0]}"`,
     );
   }
+});
+
+test('hasStructuralJsonLeakage detects leaked JSON schema keys while preserving scientific syntax', () => {
+  // Real-device observed failures:
+  assert.strictEqual(
+    hasStructuralJsonLeakage('Four ATP molecules, distractor2":"One ATP molecule", distractor3":"Zero ATP molecules'),
+    true,
+  );
+  assert.strictEqual(
+    hasStructuralJsonLeakage('Water and Pyruvate, distractor3":"Carbon Dioxide and Pyruvate'),
+    true,
+  );
+  assert.strictEqual(
+    hasStructuralJsonLeakage('Electron acceptor, distractor3":"Glucose Oxidizer'),
+    true,
+  );
+  assert.strictEqual(
+    hasStructuralJsonLeakage('Mitochondria, distractor2":"Cytoplasm", distractor3":"Endoplasmic Reticulum'),
+    true,
+  );
+  assert.strictEqual(
+    hasStructuralJsonLeakage('answer": "Mitochondria'),
+    true,
+  );
+  assert.strictEqual(
+    hasStructuralJsonLeakage('question": "What is ATP?'),
+    true,
+  );
+
+  // Valid scientific notation, chemical formulas, ratios, brackets, quotes:
+  assert.strictEqual(hasStructuralJsonLeakage('Carbon dioxide (CO2) and Water (H2O)'), false);
+  assert.strictEqual(hasStructuralJsonLeakage('1:2 stoichiometric ratio'), false);
+  assert.strictEqual(hasStructuralJsonLeakage('pH 7.4 buffer solution'), false);
+  assert.strictEqual(hasStructuralJsonLeakage('[Fe(CN)6]4- coordination complex'), false);
+  assert.strictEqual(hasStructuralJsonLeakage('Single quoted: "oxygen" molecule'), false);
+  assert.strictEqual(hasStructuralJsonLeakage('Energy release: 30.5 kJ/mol'), false);
+});
+
+test('parseQuiz rejects real-device corrupted output with CORRUPTED_TEXT error', () => {
+  const corruptedOutputs = [
+    // Real-device observed example 1:
+    JSON.stringify({
+      q1: {
+        question: 'What is produced during glycolysis?',
+        answer: 'Two ATP molecules',
+        distractor1: 'Four ATP molecules, distractor2":"One ATP molecule", distractor3":"Zero ATP molecules',
+        distractor2: 'One ATP molecule',
+        distractor3: 'Zero ATP molecules',
+      },
+      q2: SAMPLE_5_FIXED_FIELD.q2,
+      q3: SAMPLE_5_FIXED_FIELD.q3,
+      q4: SAMPLE_5_FIXED_FIELD.q4,
+      q5: SAMPLE_5_FIXED_FIELD.q5,
+    }),
+    // Real-device observed example 2:
+    JSON.stringify({
+      q1: SAMPLE_5_FIXED_FIELD.q1,
+      q2: {
+        question: 'What are the products of the reaction?',
+        answer: 'Water and Glucose',
+        distractor1: 'Oxygen and Nitrogen',
+        distractor2: 'Water and Pyruvate, distractor3":"Carbon Dioxide and Pyruvate',
+        distractor3: 'Carbon Dioxide and Pyruvate',
+      },
+      q3: SAMPLE_5_FIXED_FIELD.q3,
+      q4: SAMPLE_5_FIXED_FIELD.q4,
+      q5: SAMPLE_5_FIXED_FIELD.q5,
+    }),
+    // Real-device observed example 3:
+    JSON.stringify({
+      q1: SAMPLE_5_FIXED_FIELD.q1,
+      q2: SAMPLE_5_FIXED_FIELD.q2,
+      q3: {
+        question: 'What is the role of NAD+?',
+        answer: 'Electron carrier',
+        distractor1: 'Electron acceptor, distractor3":"Glucose Oxidizer',
+        distractor2: 'Proton pump',
+        distractor3: 'Glucose Oxidizer',
+      },
+      q4: SAMPLE_5_FIXED_FIELD.q4,
+      q5: SAMPLE_5_FIXED_FIELD.q5,
+    }),
+    // Real-device observed example 4:
+    JSON.stringify({
+      q1: SAMPLE_5_FIXED_FIELD.q1,
+      q2: SAMPLE_5_FIXED_FIELD.q2,
+      q3: SAMPLE_5_FIXED_FIELD.q3,
+      q4: {
+        question: 'Where does aerobic respiration take place?',
+        answer: 'Chloroplasts',
+        distractor1: 'Mitochondria, distractor2":"Cytoplasm", distractor3":"Endoplasmic Reticulum',
+        distractor2: 'Cytoplasm',
+        distractor3: 'Endoplasmic Reticulum',
+      },
+      q5: SAMPLE_5_FIXED_FIELD.q5,
+    }),
+  ];
+
+  for (const raw of corruptedOutputs) {
+    assert.throws(
+      () => parseQuiz(raw),
+      (err: unknown) => {
+        assert(err instanceof QuizParseError);
+        assert.strictEqual(err.code, 'CORRUPTED_TEXT');
+        return true;
+      },
+    );
+  }
+});
+
+test('validateQuizQuestions validates array and fail-closed rejects invalid/corrupted sets', () => {
+  // Valid questions
+  const validQuestions = parseFixedFieldQuiz(SAMPLE_5_FIXED_FIELD);
+  const result = validateQuizQuestions(validQuestions);
+  assert.strictEqual(result.valid, true);
+
+  // Non-array
+  assert.strictEqual(validateQuizQuestions(null).valid, false);
+  assert.strictEqual(validateQuizQuestions({}).valid, false);
+
+  // Wrong count (4 instead of 5)
+  assert.strictEqual(validateQuizQuestions(validQuestions.slice(0, 4)).valid, false);
+
+  // Missing question text
+  const missingText = JSON.parse(JSON.stringify(validQuestions));
+  missingText[0].question = '   ';
+  assert.strictEqual(validateQuizQuestions(missingText).valid, false);
+
+  // Corrupted option with leaked schema
+  const corrupted = JSON.parse(JSON.stringify(validQuestions));
+  corrupted[1].options[2] = 'Water and Pyruvate, distractor3":"Carbon Dioxide and Pyruvate';
+  assert.strictEqual(validateQuizQuestions(corrupted).valid, false);
+
+  // Invalid correctIndex
+  const badIndex = JSON.parse(JSON.stringify(validQuestions));
+  badIndex[2].correctIndex = 4;
+  assert.strictEqual(validateQuizQuestions(badIndex).valid, false);
+
+  // Duplicate options
+  const dupes = JSON.parse(JSON.stringify(validQuestions));
+  dupes[3].options[1] = dupes[3].options[0];
+  assert.strictEqual(validateQuizQuestions(dupes).valid, false);
 });

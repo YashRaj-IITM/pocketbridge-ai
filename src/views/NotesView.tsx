@@ -28,6 +28,7 @@ import { QuizModal } from '../components/QuizModal';
 import { ThemeTogglePopover } from '../components/ThemeTogglePopover';
 import { resolveSelectedStudyNote } from '../lib/noteSelection';
 import { getStudyMaterialForNote } from '../lib/storage';
+import { validateQuizQuestions } from '../lib/quizParser';
 import type { Note, Subject } from '../types';
 
 type NotesViewProps = {
@@ -100,7 +101,8 @@ export function NotesView({
     : null;
 
   const savedQuiz = savedMaterial?.quiz;
-  const hasSavedQuiz = Boolean(savedQuiz);
+  const isSavedQuizValid = Boolean(savedQuiz && validateQuizQuestions(savedQuiz.questions).valid);
+  const hasSavedQuiz = isSavedQuizValid;
   const quizSource =
     savedQuiz?.source === 'on-device' ? 'on-device'
     : savedQuiz?.source === 'cloud' ? 'cloud'
@@ -236,7 +238,7 @@ export function NotesView({
         </div>
       </div>
 
-      <div className="p-6 space-y-6">
+      <div className="p-4 sm:p-6 pb-28 sm:pb-8 space-y-6">
         {/* Empty state */}
         {displayNotes.length === 0 && (
           <div className="flex flex-col items-center justify-center py-20 text-center">
