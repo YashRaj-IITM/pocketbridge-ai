@@ -29,7 +29,7 @@ const UNAVAILABLE_COPY: Record<
 > = {
   unavailable: {
     heading: 'AI features unavailable',
-    body: 'Firebase AI is not configured. Add Firebase API keys to .env.local for cloud AI, or use a supported browser with on-device Gemini Nano.',
+    body: 'AI features are currently unavailable. Check your connection or open PocketBridge in Chrome with on-device Gemini Nano enabled.',
   },
 };
 

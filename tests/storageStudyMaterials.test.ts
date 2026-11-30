@@ -453,7 +453,7 @@ test('15. Deletion safety: storage failure preserves study materials without pre
   assert.strictEqual(preserved.explanation?.text, 'Essential explanation');
 });
 
-test('16. Sanitization safety: corrupted quiz attempt is dropped while preserving valid explanation and flashcards', () => {
+test('16. Sanitization safety: corrupted quiz attempt is preserved for explicit retry without corrupting store', () => {
   const noteId = 'corrupted-quiz-note';
   const corruptedRawStore = {
     version: 1,
@@ -530,6 +530,6 @@ test('16. Sanitization safety: corrupted quiz attempt is dropped while preservin
   // Valid explanation and flashcards are strictly preserved
   assert.strictEqual(entry.explanation?.text, 'Valid photosynthesis explanation');
   assert.strictEqual(entry.flashcards?.cards.length, 5);
-  // The corrupted quiz attempt was purged
-  assert.strictEqual(entry.quiz, undefined);
+  // The corrupted quiz attempt is preserved so QuizModal can present explicit retry and prevent silent regeneration
+  assert.ok(entry.quiz);
 });

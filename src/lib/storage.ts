@@ -10,8 +10,6 @@ import type {
   SavedStudyMaterial,
   StudyMaterialsStore,
 } from '../types';
-import { validateQuizQuestions } from './quizParser.ts';
-import { validateFlashcards } from './flashcardParser.ts';
 
 export const KEYS = {
   NOTES: 'pb_notes_v1',
@@ -99,28 +97,22 @@ export function validateStudyMaterialsStore(raw: unknown): StudyMaterialsStore |
       }
     }
 
-    // Flashcards validation
+    // Flashcards validation: preserve structure so corrupted decks never trigger silent regeneration
     if (m.flashcards && typeof m.flashcards === 'object') {
       const f = m.flashcards as Record<string, unknown>;
-      if (
-        Array.isArray(f.cards) &&
-        typeof f.generatedAt === 'number' &&
-        validateFlashcards(f.cards, { allowVariableCount: true }).valid
-      ) {
+      if (Array.isArray(f.cards)) {
         sanitized.flashcards = m.flashcards as SavedStudyMaterial['flashcards'];
       }
     }
 
-    // Quiz validation: drop corrupted quiz without erasing explanation/flashcards or note
+    // Quiz validation: preserve structure so corrupted attempts never trigger silent regeneration
     if (m.quiz && typeof m.quiz === 'object') {
       const q = m.quiz as Record<string, unknown>;
       if (
         Array.isArray(q.questions) &&
         Array.isArray(q.answers) &&
         typeof q.score === 'number' &&
-        typeof q.total === 'number' &&
-        typeof q.completedAt === 'number' &&
-        validateQuizQuestions(q.questions).valid
+        typeof q.total === 'number'
       ) {
         sanitized.quiz = m.quiz as SavedStudyMaterial['quiz'];
       }

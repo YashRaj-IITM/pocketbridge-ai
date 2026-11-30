@@ -92,7 +92,7 @@ async function generateExplanation(
       status: 'unavailable',
       explanation: null,
       errorMessage:
-        'Firebase AI is not configured. Add Firebase API keys to .env.local to enable AI features.',
+        'AI features are currently unavailable. Check your connection or use a supported browser with on-device Gemini Nano.',
       source: null,
     };
   }

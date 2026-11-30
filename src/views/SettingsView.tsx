@@ -129,7 +129,7 @@ export function SettingsView({
       if (!ok) {
         setInitStatus('error');
         setInitErrorMessage(
-          'Firebase AI is not configured. Add Firebase API keys to .env.local to prepare the model.',
+          'AI features are currently unavailable. Check your connection or use a supported browser with on-device Gemini Nano.',
         );
       } else {
         setInitStatus('success');
@@ -148,25 +148,25 @@ export function SettingsView({
     description: string;
     icon: typeof Sun;
   }> = [
-    {
-      id: 'light',
-      label: 'Light',
-      description: 'Warm paper background for daylight reading',
-      icon: Sun,
-    },
-    {
-      id: 'dark',
-      label: 'Dark',
-      description: 'Dark slate background for evening study',
-      icon: Moon,
-    },
-    {
-      id: 'system',
-      label: 'System',
-      description: 'Follow system appearance',
-      icon: Monitor,
-    },
-  ];
+      {
+        id: 'light',
+        label: 'Light',
+        description: 'Warm paper background for daylight reading',
+        icon: Sun,
+      },
+      {
+        id: 'dark',
+        label: 'Dark',
+        description: 'Dark slate background for evening study',
+        icon: Moon,
+      },
+      {
+        id: 'system',
+        label: 'System',
+        description: 'Follow system appearance',
+        icon: Monitor,
+      },
+    ];
 
   return (
     <div className="flex-1 overflow-y-auto">
@@ -229,10 +229,9 @@ export function SettingsView({
                       onClick={() => setTheme(opt.id)}
                       className={`
                         flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border text-xs sm:text-sm font-semibold transition-all min-h-[42px]
-                        ${
-                          isActive
-                            ? 'border-[#1F3A5F] dark:border-[#8FB0E0] bg-[#E1E6ED] dark:bg-[#283345] text-[#1F3A5F] dark:text-[#8FB0E0] shadow-2xs'
-                            : 'border-[#DDD8CD] dark:border-[#34373D] text-[#5B6068] dark:text-[#A3A7AE] hover:bg-[#F0EDE5] dark:hover:bg-[#25282D] hover:text-[#1F2328] dark:hover:text-[#E8E6E1]'
+                        ${isActive
+                          ? 'border-[#1F3A5F] dark:border-[#8FB0E0] bg-[#E1E6ED] dark:bg-[#283345] text-[#1F3A5F] dark:text-[#8FB0E0] shadow-2xs'
+                          : 'border-[#DDD8CD] dark:border-[#34373D] text-[#5B6068] dark:text-[#A3A7AE] hover:bg-[#F0EDE5] dark:hover:bg-[#25282D] hover:text-[#1F2328] dark:hover:text-[#E8E6E1]'
                         }
                         focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2F5D9E] dark:focus-visible:ring-[#A6C0E8]
                       `}

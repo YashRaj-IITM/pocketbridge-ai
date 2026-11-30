@@ -27,7 +27,7 @@ import {
   Cloud,
   ArrowLeft,
 } from 'lucide-react';
-import { useQuiz, QUIZ_QUESTION_COUNT, validateQuizQuestions } from '../hooks/useQuiz';
+import { useQuiz, QUIZ_QUESTION_COUNT } from '../hooks/useQuiz';
 import type { QuizStatus } from '../hooks/useQuiz';
 import type { Note, SavedProvenance } from '../types';
 import { getStudyMaterialForNote, updateStudyMaterialForNote } from '../lib/storage';
@@ -51,7 +51,7 @@ const UNAVAILABLE_COPY: Record<
 > = {
   unavailable: {
     heading: 'AI features unavailable',
-    body: 'Firebase AI is not configured. Add Firebase API keys to .env.local for cloud AI, or use a supported browser with on-device Gemini Nano.',
+    body: 'AI features are currently unavailable. Check your connection or open PocketBridge in Chrome with on-device Gemini Nano enabled.',
   },
 };
 
@@ -77,11 +77,7 @@ const CIRCLE_CIRCUMFERENCE = 2 * Math.PI * CIRCLE_RADIUS; // ~238.761
 
 export function QuizModal({ note, onClose, initialMode = 'normal' }: QuizModalProps) {
   const initialSaved = useMemo(() => {
-    const raw = getStudyMaterialForNote(note.id)?.quiz ?? null;
-    if (!raw) return null;
-    const validation = validateQuizQuestions(raw.questions);
-    if (!validation.valid) return null;
-    return raw;
+    return getStudyMaterialForNote(note.id)?.quiz ?? null;
   }, [note.id]);
 
   const { state, isBusy, regenerate, isFromSaved } = useQuiz(note, initialSaved);

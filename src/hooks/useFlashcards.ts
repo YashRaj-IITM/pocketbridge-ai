@@ -156,7 +156,7 @@ async function generateFlashcards(
       status: 'unavailable',
       cards: null,
       errorMessage:
-        'Firebase AI is not configured. Add Firebase API keys to .env.local to enable AI features.',
+        'AI features are currently unavailable. Check your connection or use a supported browser with on-device Gemini Nano.',
       source: null,
     };
   }
@@ -245,6 +245,10 @@ export function useFlashcards(
   initialSaved?: SavedFlashcardDeck | null,
 ) {
   const { title, content, id: noteId, updatedAt: noteUpdatedAt } = note;
+  const isCorruptedInitial = Boolean(
+    initialSaved && !validateFlashcards(initialSaved.cards).valid,
+  );
+
   const [state, setState] = useState<FlashcardsState>(() => {
     if (initialSaved) {
       const validation = validateFlashcards(initialSaved.cards);
@@ -261,6 +265,14 @@ export function useFlashcards(
           errorCategory: null,
         };
       }
+      return {
+        status: 'error',
+        cards: null,
+        errorMessage:
+          'The saved flashcards contained formatting fragments. Tap Try again to generate a fresh deck.',
+        source: null,
+        errorCategory: 'corrupted_text',
+      };
     }
     return CHECKING;
   });
@@ -272,6 +284,12 @@ export function useFlashcards(
       initialSaved && validateFlashcards(initialSaved.cards).valid,
     );
     if (attempt === 0 && hasValidInitial) {
+      return;
+    }
+
+    // Never trigger silent AI generation when opening corrupted saved flashcards.
+    // Preserve cloud-processing disclosure and require an explicit retry action from the student.
+    if (attempt === 0 && isCorruptedInitial) {
       return;
     }
 
@@ -320,7 +338,7 @@ export function useFlashcards(
       active = false;
       controller.abort();
     };
-  }, [title, content, attempt, initialSaved, noteId, noteUpdatedAt]);
+  }, [title, content, attempt, initialSaved, isCorruptedInitial, noteId, noteUpdatedAt]);
 
   const isBusy = state.status === 'checking' || state.status === 'generating';
   const regenerate = useCallback(() => {

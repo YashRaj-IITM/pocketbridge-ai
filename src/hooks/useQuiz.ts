@@ -178,7 +178,7 @@ async function generateQuiz(
       status: 'unavailable',
       questions: null,
       errorMessage:
-        'Firebase AI is not configured. Add Firebase API keys to .env.local to enable AI features.',
+        'AI features are currently unavailable. Check your connection or use a supported browser with on-device Gemini Nano.',
       source: null,
     };
   }
@@ -298,6 +298,10 @@ export function useQuiz(
   initialSaved?: SavedQuizAttempt | null,
 ) {
   const { title, content } = note;
+  const isCorruptedInitial = Boolean(
+    initialSaved && !validateQuizQuestions(initialSaved.questions).valid,
+  );
+
   const [state, setState] = useState<QuizState>(() => {
     if (initialSaved) {
       const validation = validateQuizQuestions(initialSaved.questions);
@@ -314,17 +318,31 @@ export function useQuiz(
           errorCategory: null,
         };
       }
+      return {
+        status: 'error',
+        questions: null,
+        errorMessage:
+          'The saved quiz contained formatting fragments. Tap Try again to generate a fresh quiz.',
+        source: null,
+        errorCategory: 'corrupted_text',
+      };
     }
     return CHECKING;
   });
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    // Zero AI calls when displaying saved quiz without user regenerate gesture
+    // Zero AI calls when displaying valid saved quiz without user regenerate gesture
     const hasValidInitial = Boolean(
       initialSaved && validateQuizQuestions(initialSaved.questions).valid,
     );
     if (attempt === 0 && hasValidInitial) {
+      return;
+    }
+
+    // Never trigger silent AI generation when opening a corrupted saved quiz.
+    // Preserve cloud-processing disclosure and require an explicit retry action from the student.
+    if (attempt === 0 && isCorruptedInitial) {
       return;
     }
 
@@ -353,7 +371,7 @@ export function useQuiz(
       active = false;
       controller.abort();
     };
-  }, [title, content, attempt, initialSaved]);
+  }, [title, content, attempt, initialSaved, isCorruptedInitial]);
 
   const isBusy = state.status === 'checking' || state.status === 'generating';
   const regenerate = useCallback(() => {
