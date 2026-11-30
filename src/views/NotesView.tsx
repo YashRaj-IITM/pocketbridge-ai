@@ -1,12 +1,27 @@
 /**
  * Notes view — the main dashboard panel.
+ *
+ * Implements Phase 17D Active Academic Workspace:
+ * - Active-study section directly beneath header for instant learning access
+ * - Prominent contextual AI action group (Explain, Flashcards, Practice Quiz, Review Mistakes)
+ * - Single unified note library with pinned notes first without empty row gaps
+ * - Single unified note selector and card-click selection (eliminates redundant dropdowns)
+ * - Natural student copy throughout
  */
 import { useState } from 'react';
-import { Plus, Pin, FileText, Search, RotateCcw } from 'lucide-react';
+import {
+  Plus,
+  FileText,
+  Search,
+  BookOpen,
+  Layers,
+  ClipboardCheck,
+  RotateCcw,
+  Check,
+} from 'lucide-react';
 import { NoteCard } from '../components/NoteCard';
 import { NoteEditor } from '../components/NoteEditor';
 import { ConfirmDelete } from '../components/ConfirmDelete';
-import { AIFeatureCard } from '../components/AIFeatureCard';
 import { ExplainModal } from '../components/ExplainModal';
 import { FlashcardsModal } from '../components/FlashcardsModal';
 import { QuizModal } from '../components/QuizModal';
@@ -165,20 +180,20 @@ export function NotesView({
         {/* Empty state */}
         {displayNotes.length === 0 && (
           <div className="flex flex-col items-center justify-center py-20 text-center">
-            <div className="w-16 h-16 rounded-2xl bg-gray-100 dark:bg-gray-800 flex items-center justify-center mb-4">
-              <FileText size={28} className="text-gray-400" />
+            <div className="w-16 h-16 rounded-2xl bg-[#F0EDE5] dark:bg-[#25282D] border border-[#DDD8CD] dark:border-[#34373D] flex items-center justify-center mb-4">
+              <FileText size={28} className="text-[#5B6068] dark:text-[#A3A7AE]" />
             </div>
-            <h2 className="font-semibold text-gray-700 dark:text-gray-300 text-base mb-1">
+            <h2 className="font-serif font-semibold text-[#1F2328] dark:text-[#E8E6E1] text-base mb-1">
               No notes yet
             </h2>
-            <p className="text-sm text-gray-400 dark:text-gray-500 max-w-xs mb-4">
+            <p className="text-sm text-[#5B6068] dark:text-[#A3A7AE] max-w-xs mb-4">
               {filterSubjectId
                 ? `Create your first note for ${subject?.name ?? 'this subject'}.`
                 : 'Create your first note to get started.'}
             </p>
             <button
               onClick={() => { setEditingNote(null); setShowEditor(true); }}
-              className="flex items-center gap-2 px-4 py-2 rounded-lg bg-[#1F3A5F] hover:bg-[#162C48] text-white dark:bg-[#8FB0E0] dark:hover:bg-[#A6C0E8] dark:text-[#101418] text-sm font-medium transition-colors"
+              className="flex items-center gap-2 px-4 py-2 rounded-lg bg-[#1F3A5F] hover:bg-[#162C48] text-white dark:bg-[#8FB0E0] dark:hover:bg-[#A6C0E8] dark:text-[#101418] text-sm font-semibold transition-colors"
             >
               <Plus size={16} />
               Create a note
@@ -186,265 +201,210 @@ export function NotesView({
           </div>
         )}
 
-        {/* Pinned section */}
-        {pinned.length > 0 && (
-          <section aria-labelledby="pinned-heading">
-            <h2 id="pinned-heading" className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-3">
-              <Pin size={12} />
-              Pinned Notes
-            </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-              {pinned.map((note) => (
-                <NoteCard
-                  key={note.id}
-                  note={note}
-                  subject={subjectOf(note)}
-                  isSelectedForStudy={selectedStudyNote?.id === note.id}
-                  onSelectForStudy={() => setSelectedStudyNoteId(note.id)}
-                  onEdit={() => { setEditingNote(note); setShowEditor(true); }}
-                  onDelete={() => setDeletingNote(note)}
-                  onTogglePin={() => onTogglePin(note.id)}
-                />
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* All / Recent notes */}
-        {unpinned.length > 0 && (
-          <section aria-labelledby="notes-heading">
-            {pinned.length > 0 && (
-              <h2 id="notes-heading" className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-3">
-                All Notes
-              </h2>
-            )}
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-              {unpinned.map((note) => (
-                <NoteCard
-                  key={note.id}
-                  note={note}
-                  subject={subjectOf(note)}
-                  isSelectedForStudy={selectedStudyNote?.id === note.id}
-                  onSelectForStudy={() => setSelectedStudyNoteId(note.id)}
-                  onEdit={() => { setEditingNote(note); setShowEditor(true); }}
-                  onDelete={() => setDeletingNote(note)}
-                  onTogglePin={() => onTogglePin(note.id)}
-                />
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* AI features section */}
-        {displayNotes.length > 0 && (
-          <section aria-labelledby="ai-heading" className="pt-6 border-t border-slate-200/80 dark:border-gray-800">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-4">
-              <div>
-                <h2 id="ai-heading" className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                  AI Learning Tools
+        {/* ── Active Study Workspace (Prominent Contextual AI directly beneath header) ── */}
+        {selectedStudyNote && (
+          <section
+            aria-labelledby="active-study-heading"
+            className="
+              p-4 sm:p-5 rounded-xl
+              bg-[#FCFBF8] dark:bg-[#1E2024]
+              border border-[#DDD8CD] dark:border-[#34373D]
+              shadow-xs space-y-3.5
+            "
+          >
+            {/* Context bar: active note title, subject badge & fast note switcher */}
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[#1F3A5F] dark:text-[#8FB0E0] font-mono">
+                    Active Study Note
+                  </span>
+                  {subjectOf(selectedStudyNote) && (
+                    <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-md bg-[#F0EDE5] dark:bg-[#25282D] text-[#5B6068] dark:text-[#A3A7AE] border border-[#DDD8CD] dark:border-[#34373D]">
+                      <span aria-hidden="true">{subjectOf(selectedStudyNote)?.icon}</span>
+                      {subjectOf(selectedStudyNote)?.name}
+                    </span>
+                  )}
+                  <span className="text-xs text-[#5B6068] dark:text-[#A3A7AE] hidden sm:inline">
+                    · Click any note below or use switcher
+                  </span>
+                </div>
+                <h2
+                  id="active-study-heading"
+                  className="font-serif font-semibold text-base sm:text-lg text-[#1F2328] dark:text-[#E8E6E1] truncate mt-1"
+                >
+                  {selectedStudyNote.title}
                 </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Generated materials save locally in your browser for instant review without new AI requests.
-                </p>
+              </div>
+
+              {/* Fast switcher to change active study note without scrolling */}
+              <div className="shrink-0 w-full sm:w-auto">
+                <label htmlFor="active-note-select" className="sr-only">
+                  Switch active study note
+                </label>
+                <select
+                  id="active-note-select"
+                  value={selectedStudyNote.id}
+                  onChange={(e) => setSelectedStudyNoteId(e.target.value || null)}
+                  className="
+                    w-full sm:w-64 px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-medium
+                    bg-[#F7F5F0] dark:bg-[#16171A]
+                    text-[#1F2328] dark:text-[#E8E6E1]
+                    border-[#DDD8CD] dark:border-[#34373D]
+                    focus:outline-none focus:ring-2 focus:ring-[#2F5D9E] dark:focus:ring-[#A6C0E8] focus:border-transparent
+                  "
+                >
+                  {studyOptions.map((n) => (
+                    <option key={n.id} value={n.id}>
+                      {n.isPinned ? '📌 ' : ''}{n.title}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
 
-            {/* Returning Student Active Note Strip */}
-            {selectedStudyNote && (
-              <div className="mb-5 p-3.5 sm:p-4 rounded-xl bg-[#F0EDE5]/60 dark:bg-[#1E2024] border border-[#DDD8CD] dark:border-[#34373D] flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-2xs">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#1F3A5F] dark:text-[#8FB0E0]">
-                      Active Note for Study
-                    </span>
-                    <span className="text-[#5B6068] dark:text-[#A3A7AE] hidden sm:inline">·</span>
-                    <span className="text-xs text-[#5B6068] dark:text-[#A3A7AE]">
-                      Click any note above to switch
-                    </span>
-                  </div>
-                  <h3 className="font-serif font-semibold text-sm sm:text-base text-[#1F2328] dark:text-[#E8E6E1] truncate mt-0.5">
-                    {selectedStudyNote.title}
-                  </h3>
-                </div>
-
-                <div className="flex items-center gap-2 flex-wrap shrink-0">
-                  {hasSavedExplain && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-[#FCFBF8] dark:bg-[#25282D] text-[#1F2328] dark:text-[#E8E6E1] border border-[#DDD8CD] dark:border-[#34373D] shadow-2xs">
-                      Explanation ready
-                    </span>
-                  )}
-                  {hasSavedFlashcards && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-[#FCFBF8] dark:bg-[#25282D] text-[#1F2328] dark:text-[#E8E6E1] border border-[#DDD8CD] dark:border-[#34373D] shadow-2xs tabular-nums">
-                      {savedMaterial?.flashcards?.cards?.length ?? 5} Flashcards
-                    </span>
-                  )}
-                  {hasSavedQuiz && savedQuiz && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-[#FCFBF8] dark:bg-[#25282D] text-[#1F2328] dark:text-[#E8E6E1] border border-[#DDD8CD] dark:border-[#34373D] shadow-2xs tabular-nums">
-                      Quiz: {savedQuiz.score}/{savedQuiz.total} ({Math.round((savedQuiz.score / savedQuiz.total) * 100)}%)
-                    </span>
-                  )}
-                  {hasSavedQuiz && quizMistakes > 0 && (
-                    <button
-                      type="button"
-                      onClick={handleReviewMistakes}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 transition-colors shadow-2xs"
-                    >
-                      <RotateCcw size={13} aria-hidden="true" />
-                      Review Mistakes ({quizMistakes})
-                    </button>
-                  )}
-                </div>
+            {/* Saved artifact status pills */}
+            {(hasSavedExplain || hasSavedFlashcards || hasSavedQuiz) && (
+              <div className="flex items-center gap-2 flex-wrap pt-1 border-t border-[#F0EDE5] dark:border-[#2A2D33]">
+                <span className="text-[11px] font-semibold text-[#5B6068] dark:text-[#A3A7AE] uppercase tracking-wider">
+                  Saved:
+                </span>
+                {hasSavedExplain && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-[#F0EDE5] dark:bg-[#25282D] text-[#1F2328] dark:text-[#E8E6E1] border border-[#DDD8CD] dark:border-[#34373D] font-mono">
+                    <Check size={12} className="text-emerald-700 dark:text-emerald-400" />
+                    Explanation {explainSource === 'on-device' ? '(Gemini Nano)' : explainSource === 'cloud' ? '(Cloud AI)' : 'ready'}
+                  </span>
+                )}
+                {hasSavedFlashcards && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-[#F0EDE5] dark:bg-[#25282D] text-[#1F2328] dark:text-[#E8E6E1] border border-[#DDD8CD] dark:border-[#34373D] font-mono tabular-nums">
+                    <Check size={12} className="text-emerald-700 dark:text-emerald-400" />
+                    {savedMaterial?.flashcards?.cards?.length ?? 5} Flashcards {flashcardsSource === 'on-device' ? '(Gemini Nano)' : flashcardsSource === 'cloud' ? '(Cloud AI)' : ''}
+                  </span>
+                )}
+                {hasSavedQuiz && savedQuiz && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-[#F0EDE5] dark:bg-[#25282D] text-[#1F2328] dark:text-[#E8E6E1] border border-[#DDD8CD] dark:border-[#34373D] font-mono tabular-nums">
+                    <Check size={12} className="text-emerald-700 dark:text-emerald-400" />
+                    Quiz: {savedQuiz.score}/{savedQuiz.total} ({Math.round((savedQuiz.score / savedQuiz.total) * 100)}%) {quizSource === 'on-device' ? '(Gemini Nano)' : quizSource === 'cloud' ? '(Cloud AI)' : ''}
+                  </span>
+                )}
               </div>
             )}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <AIFeatureCard
+
+            {/* Horizontal AI action group */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 pt-0.5">
+              <button
                 id="ai-card-explain"
-                icon="explain"
-                title="Explain"
-                description="Deep concept breakdowns"
-                detail="Pick a note and get a clear explanation. Uses on-device AI when available; otherwise, your note is sent to cloud AI for generation."
-                inferenceSource={explainSource}
-                isSaved={hasSavedExplain}
-                savedStatusText={hasSavedExplain ? 'Saved explanation · Instant local review' : undefined}
-                action={{
-                  label: hasSavedExplain ? 'View explanation' : 'Explain note',
-                  onClick: handleExplain,
-                  disabled: !explainTarget || explainingNote !== null,
-                  disabledReason: 'Choose a note to explain',
-                }}
+                type="button"
+                onClick={handleExplain}
+                disabled={!explainTarget || explainingNote !== null}
+                className="
+                  flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold
+                  bg-[#1F3A5F] hover:bg-[#162C48] text-white
+                  dark:bg-[#8FB0E0] dark:hover:bg-[#A6C0E8] dark:text-[#101418]
+                  disabled:opacity-50 disabled:cursor-not-allowed
+                  transition-colors shadow-2xs min-h-[42px]
+                  focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2F5D9E] dark:focus-visible:ring-[#A6C0E8]
+                "
               >
-                <div>
-                  <label
-                    htmlFor="explain-note-select"
-                    className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1"
-                  >
-                    Note to explain
-                  </label>
-                  <select
-                    id="explain-note-select"
-                    value={selectedStudyNote?.id ?? ''}
-                    onChange={(e) => setSelectedStudyNoteId(e.target.value || null)}
-                    className="
-                      w-full px-3 py-2 rounded-lg border text-sm
-                      bg-[#FCFBF8] dark:bg-[#1E2024]
-                      text-[#1F2328] dark:text-[#E8E6E1]
-                      border-[#DDD8CD] dark:border-[#34373D]
-                      focus:outline-none focus:ring-2 focus:ring-[#2F5D9E] dark:focus:ring-[#A6C0E8] focus:border-transparent
-                    "
-                  >
-                    {studyOptions.map((n) => (
-                      <option key={n.id} value={n.id}>
-                        {n.title}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </AIFeatureCard>
-              <AIFeatureCard
+                <BookOpen size={16} aria-hidden="true" />
+                <span>{hasSavedExplain ? 'View Explanation' : 'Explain Concept'}</span>
+              </button>
+
+              <button
                 id="ai-card-flashcards"
-                icon="flashcards"
-                title="Flashcards"
-                description="Auto-generated review cards"
-                detail="Pick a note and get five study flashcards. Uses on-device AI when available; otherwise, your note is sent to cloud AI for generation."
-                inferenceSource={flashcardsSource}
-                isSaved={hasSavedFlashcards}
-                savedStatusText={
-                  hasSavedFlashcards
-                    ? `${savedMaterial?.flashcards?.cards?.length ?? 5} study cards saved · Instant local review`
-                    : undefined
-                }
-                action={{
-                  label: hasSavedFlashcards ? 'Review flashcards' : 'Create flashcards',
-                  onClick: handleFlashcards,
-                  disabled: !flashcardsTarget || flashcardsNote !== null,
-                  disabledReason: 'Choose a note to turn into flashcards',
-                }}
+                type="button"
+                onClick={handleFlashcards}
+                disabled={!flashcardsTarget || flashcardsNote !== null}
+                className="
+                  flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold
+                  bg-[#1F3A5F] hover:bg-[#162C48] text-white
+                  dark:bg-[#8FB0E0] dark:hover:bg-[#A6C0E8] dark:text-[#101418]
+                  disabled:opacity-50 disabled:cursor-not-allowed
+                  transition-colors shadow-2xs min-h-[42px]
+                  focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2F5D9E] dark:focus-visible:ring-[#A6C0E8]
+                "
               >
-                <div>
-                  <label
-                    htmlFor="flashcards-note-select"
-                    className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1"
-                  >
-                    Note for flashcards
-                  </label>
-                  <select
-                    id="flashcards-note-select"
-                    value={selectedStudyNote?.id ?? ''}
-                    onChange={(e) => setSelectedStudyNoteId(e.target.value || null)}
+                <Layers size={16} aria-hidden="true" />
+                <span>{hasSavedFlashcards ? 'Review Flashcards' : 'Create Flashcards'}</span>
+              </button>
+
+              <div className="flex gap-2">
+                <button
+                  id="ai-card-quiz"
+                  type="button"
+                  onClick={handleQuiz}
+                  disabled={!quizTarget || quizNote !== null}
+                  className="
+                    flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold
+                    bg-[#1F3A5F] hover:bg-[#162C48] text-white
+                    dark:bg-[#8FB0E0] dark:hover:bg-[#A6C0E8] dark:text-[#101418]
+                    disabled:opacity-50 disabled:cursor-not-allowed
+                    transition-colors shadow-2xs min-h-[42px]
+                    focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2F5D9E] dark:focus-visible:ring-[#A6C0E8]
+                  "
+                >
+                  <ClipboardCheck size={16} aria-hidden="true" />
+                  <span>{hasSavedQuiz ? 'Retake Quiz' : 'Practise Quiz'}</span>
+                </button>
+
+                {hasSavedQuiz && quizMistakes > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleReviewMistakes}
+                    disabled={!quizTarget || quizNote !== null}
+                    title="Review missed questions from last quiz"
                     className="
-                      w-full px-3 py-2 rounded-lg border text-sm
-                      bg-[#FCFBF8] dark:bg-[#1E2024]
-                      text-[#1F2328] dark:text-[#E8E6E1]
-                      border-[#DDD8CD] dark:border-[#34373D]
-                      focus:outline-none focus:ring-2 focus:ring-[#2F5D9E] dark:focus:ring-[#A6C0E8] focus:border-transparent
+                      flex items-center justify-center gap-1 px-2.5 py-2.5 rounded-lg text-xs font-semibold
+                      bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/60
+                      text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700
+                      transition-colors shadow-2xs min-h-[42px] shrink-0
+                      focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500
                     "
                   >
-                    {studyOptions.map((n) => (
-                      <option key={n.id} value={n.id}>
-                        {n.title}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </AIFeatureCard>
-              <AIFeatureCard
-                id="ai-card-quiz"
-                icon="quiz"
-                title="Quiz Me"
-                description="Five multiple-choice practice questions"
-                detail="Pick a note and test yourself with five questions. Uses on-device AI when available; otherwise, your note is sent to cloud AI for generation."
-                inferenceSource={quizSource}
-                isSaved={hasSavedQuiz}
-                savedStatusText={
-                  hasSavedQuiz && savedQuiz
-                    ? `Last score: ${savedQuiz.score}/${savedQuiz.total} (${Math.round((savedQuiz.score / savedQuiz.total) * 100)}%) · ${
-                        quizMistakes === 0 ? '0 mistakes' : `${quizMistakes} missed`
-                      }`
-                    : undefined
-                }
-                secondaryAction={
-                  hasSavedQuiz && quizMistakes > 0
-                    ? {
-                        label: `Review Mistakes (${quizMistakes})`,
-                        onClick: handleReviewMistakes,
-                        disabled: !quizTarget || quizNote !== null,
-                      }
-                    : undefined
-                }
-                action={{
-                  label: hasSavedQuiz ? 'Retake or view quiz' : 'Start quiz',
-                  onClick: handleQuiz,
-                  disabled: !quizTarget || quizNote !== null,
-                  disabledReason: 'Choose a note to quiz yourself on',
-                }}
+                    <RotateCcw size={13} aria-hidden="true" />
+                    <span>Mistakes ({quizMistakes})</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Hybrid AI routing disclosure */}
+            <p className="text-[11px] text-[#5B6068] dark:text-[#A3A7AE]">
+              Uses on-device AI (Gemini Nano) when available; otherwise routes securely to cloud AI. Generated study materials save locally for instant offline review.
+            </p>
+          </section>
+        )}
+
+        {/* ── Unified Note Library (Pinned notes first with badge, no empty row gaps) ── */}
+        {displayNotes.length > 0 && (
+          <section aria-labelledby="notes-library-heading" className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2
+                id="notes-library-heading"
+                className="text-xs font-semibold uppercase tracking-wider text-[#5B6068] dark:text-[#A3A7AE]"
               >
-                <div>
-                  <label
-                    htmlFor="quiz-note-select"
-                    className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1"
-                  >
-                    Note for quiz
-                  </label>
-                  <select
-                    id="quiz-note-select"
-                    value={selectedStudyNote?.id ?? ''}
-                    onChange={(e) => setSelectedStudyNoteId(e.target.value || null)}
-                    className="
-                      w-full px-3 py-2 rounded-lg border text-sm
-                      bg-[#FCFBF8] dark:bg-[#1E2024]
-                      text-[#1F2328] dark:text-[#E8E6E1]
-                      border-[#DDD8CD] dark:border-[#34373D]
-                      focus:outline-none focus:ring-2 focus:ring-[#2F5D9E] dark:focus:ring-[#A6C0E8] focus:border-transparent
-                    "
-                  >
-                    {studyOptions.map((n) => (
-                      <option key={n.id} value={n.id}>
-                        {n.title}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </AIFeatureCard>
+                {pinned.length > 0
+                  ? `Notes (${displayNotes.length} · ${pinned.length} pinned)`
+                  : `Notes (${displayNotes.length})`}
+              </h2>
+              <span className="text-xs text-[#5B6068] dark:text-[#A3A7AE] hidden sm:inline">
+                Click any note to make it your active study target
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+              {studyOptions.map((note) => (
+                <NoteCard
+                  key={note.id}
+                  note={note}
+                  subject={subjectOf(note)}
+                  isSelectedForStudy={selectedStudyNote?.id === note.id}
+                  onSelectForStudy={() => setSelectedStudyNoteId(note.id)}
+                  onEdit={() => { setEditingNote(note); setShowEditor(true); }}
+                  onDelete={() => setDeletingNote(note)}
+                  onTogglePin={() => onTogglePin(note.id)}
+                />
+              ))}
             </div>
           </section>
         )}
